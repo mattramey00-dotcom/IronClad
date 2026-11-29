@@ -10,8 +10,8 @@
 //    eq     — the equipment an exercise occupies. Two people in one garage
 //             gym contend for everything except `bodyweight`.
 //    load   — how much leg / run / upper stress the session carries (0–3).
-//             The scheduler uses this to order the rotation so a hard leg
-//             day never lands the day after a hard run.
+//             The scheduler uses the run load to decide who gets the
+//             treadmill when both of you need cardio the same day.
 //    bike   — every cardio prescription now has a stationary-bike equivalent,
 //             so when both people need cardio the same day, one takes the
 //             treadmill and the other takes the bike.
@@ -575,11 +575,11 @@ export const OFF_DAY_CARDIO = {
 };
 
 // ============================================================
-//  Mobility — the day you aren't lifting and can't run
+//  Mobility — the off day between runs
 // ============================================================
-//  You get three days a week off the bar and only two of them can carry a run:
-//  the third sits directly before a leg day, which is the one place a run must
-//  not go. Rather than leave it blank, it takes low-intensity work instead.
+//  Runs land on every other off day, so the off days in between would stand
+//  empty without this. Rather than leave them blank, they take low-intensity
+//  work instead.
 //
 //  This is NOT a rest day. Sunday is the only rest day, and it's the only day
 //  the app is allowed to call rest. This one is machine-free and easy on
@@ -587,7 +587,7 @@ export const OFF_DAY_CARDIO = {
 export const MOBILITY = {
   title: "Mobility Day",
   name: "Mobility",
-  note: "Easy on purpose — a leg day follows this one. Move, don't train.",
+  note: "Easy on purpose. Move, don't train.",
   exercises: [
     { n: "Light walk", s: "15–20 minutes, easy", d: "cardio", timer: 900, eq: EQ.BODYWEIGHT },
     { n: "Mobility work", s: "10 minutes", d: "core", timer: 600, eq: EQ.BODYWEIGHT },

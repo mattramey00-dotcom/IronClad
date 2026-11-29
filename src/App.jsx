@@ -14,7 +14,7 @@ import {
 } from "./data/program.js";
 import {
   agendaFor, weekAgenda, blocksFor, exercisesFor, dateKey, rollSelected, mondayOf,
-  personById, partnerOf, WORKOUT_SHORTS, autoOrderRotation,
+  personById, partnerOf, WORKOUT_SHORTS, PPL_ROTATION, PPL_START,
 } from "./lib/schedule.js";
 import {
   loadPlan, savePlan, loadMe, saveMe, loadProgress, saveProgress,
@@ -113,20 +113,21 @@ export default function App() {
     navigator.storage?.persist?.().catch(() => {});
   }, []);
 
-  // Keep the rotation optimal. The order is computed once at plan creation and
-  // frozen in storage, so a change to the program's recovery loads (e.g. adding
-  // the HIIT finisher) wouldn't reach an existing plan. autoOrderRotation() is
-  // deterministic and pinned, so recomputing it here re-optimizes the sequence
-  // and BOTH phones arrive at the identical order — no sync needed. Rotation was
-  // never user-editable, so there's nothing personal to preserve.
+  // The rotation is Push → Pull → Legs (Matt's call, 2026-11-29), starting
+  // Monday 2026-11-30. It was set once at plan creation and frozen in
+  // storage, so a stored plan still holds the old six-workout deal. The
+  // cycle is a fixed constant, so rewriting it here is deterministic and
+  // BOTH phones arrive at the identical plan — no sync needed. Rotation was
+  // never user-editable, so there's nothing personal to preserve. The
+  // anchor is untouched: who lifts on which weekday doesn't change, only
+  // which session each lifting day deals.
   useEffect(() => {
     if (!plan?.rotation?.length) return;
-    const optimal = autoOrderRotation();
-    if (optimal.length === plan.rotation.length && optimal.join() !== plan.rotation.join()) {
-      const next = { ...plan, rotation: optimal };
-      savePlan(next);
-      setPlan(next);
-    }
+    const cycleStart = plan.anchor < PPL_START ? PPL_START : plan.anchor;
+    if (plan.rotation.join() === PPL_ROTATION.join() && plan.cycleStart === cycleStart) return;
+    const next = { ...plan, rotation: [...PPL_ROTATION], cycleStart };
+    savePlan(next);
+    setPlan(next);
   }, [plan]);
   const [openLog, setOpenLog] = useState(null);
   const [video, setVideo] = useState(null);

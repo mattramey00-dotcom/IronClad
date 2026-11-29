@@ -149,8 +149,9 @@ export default function Setup({ onReady }) {
       <div style={S.setupTitle}>Set up your rotation</div>
       <div style={S.setupBody}>
         You train Mon/Wed/Fri while your partner trains Tue/Thu/Sat, and you swap
-        every week. Each of you cycles the full six-workout program, so nobody
-        loses a movement — and only one of you is ever on the treadmill.
+        every week. Each of you cycles Push → Pull → Legs, one session per
+        training day, and runs every other off day — and only one of you is
+        ever on the treadmill.
       </div>
 
       <button style={{ ...S.btnAccent, width: "100%", marginBottom: 10 }} onClick={() => setMode("create")}>
@@ -252,8 +253,8 @@ function Create({ onReady, onBack }) {
         </button>
 
         <div style={S.note}>
-          Rotation: {plan.rotation.map((id) => WORKOUT_SHORTS[id]).join(" → ")} — ordered so a
-          hard leg day never lands the day after a hard run.
+          Rotation: {plan.rotation.map((id) => WORKOUT_SHORTS[id]).join(" → ")} — repeating in
+          that order, and the first session of the cycle is Push.
         </div>
       </div>
     );
@@ -294,22 +295,24 @@ function Create({ onReady, onBack }) {
       </div>
 
       <div style={S.field}>
-        <label style={S.label}>Cardio on your off days</label>
+        <label style={S.label}>Running on your off days</label>
         <div style={S.segRow}>
-          {[0, 1, 2, 3].map((n) => (
+          {[
+            { v: 0, label: "None" },
+            { v: 2, label: "Every other day" },
+          ].map((o) => (
             <button
-              key={n}
-              style={{ ...S.seg, ...(offDayRuns === n ? S.segActive : {}) }}
-              onClick={() => setOffDayRuns(n)}
+              key={o.v}
+              style={{ ...S.seg, ...(offDayRuns === o.v ? S.segActive : {}) }}
+              onClick={() => setOffDayRuns(o.v)}
             >
-              {n === 0 ? "None" : `${n}×`}
+              {o.label}
             </button>
           ))}
         </div>
         <div style={S.note}>
-          Sessions per week on the days you aren't lifting. They're placed only on days
-          that don't sit right before a leg day, on whichever machine your partner isn't
-          using.
+          A run lands on every other day you aren't lifting, alternating with a
+          mobility day, on whichever machine your partner isn't using.
         </div>
       </div>
 

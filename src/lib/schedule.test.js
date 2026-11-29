@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, addDays, machineFor, workoutOn, runsOn, partnerOf } from "./schedule.js";
+import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, addDays, machineFor, workoutOn, runsOn, partnerOf, PPL_ROTATION } from "./schedule.js";
 import { rotatingAccessory, HOME_LIBRARY, LIBRARY } from "../data/program.js";
 
 describe("rollSelected (midnight rollover)", () => {
@@ -84,6 +84,73 @@ describe("rotating accessory", () => {
     const picks = new Set();
     for (let w = 0; w < 6; w++) picks.add(rotatingAccessory("push", w).n);
     expect(picks.size).toBeGreaterThan(1);
+  });
+});
+
+describe("push / pull / legs cycle", () => {
+  // A plan anchored before the scheme starts still begins the cycle on
+  // Monday 2026-11-30 — the anchor only fixes who lifts on which weekday.
+  const plan = makePlan({ anchor: "2026-11-16", you: "Matt", partner: "Jacque" });
+
+  it("deals Push → Pull → Legs, one step per training day, for both people", () => {
+    expect(plan.rotation).toEqual(PPL_ROTATION);
+    for (const p of plan.people) {
+      const seq = [];
+      for (let i = 0; i < 28; i++) {
+        const w = workoutOn(plan, p, addDays("2026-11-30", i));
+        if (w) seq.push(w.id);
+      }
+      expect(seq.length).toBe(12); // 3 sessions a week × 4 weeks
+      seq.forEach((id, i) => expect(id).toBe(PPL_ROTATION[i % 3]));
+    }
+  });
+
+  it("starts the cycle with Push on Monday Nov 30, 2026", () => {
+    const [matt, jacque] = plan.people;
+    expect(workoutOn(plan, matt, "2026-11-30")?.id).toBe("push");
+    // Jacque's first lifting day of the scheme is Tuesday — also Push.
+    expect(workoutOn(plan, jacque, "2026-12-01")?.id).toBe("push");
+  });
+
+  it("a plan created after the start begins at its own anchor, with Push", () => {
+    const later = makePlan({ anchor: "2027-01-04", you: "Matt", partner: "Jacque" });
+    expect(later.cycleStart).toBe("2027-01-04");
+    expect(workoutOn(later, later.people[0], "2027-01-04")?.id).toBe("push");
+  });
+
+  it("keeps the same exercises — the row is a Pull exercise", () => {
+    const pull = workoutOn(plan, plan.people[0], "2026-12-02");
+    expect(pull.id).toBe("pull");
+    const names = pull.blocks.flatMap((b) => b.exercises.map((e) => e.n));
+    expect(names).toContain("Barbell Bent-Over Row");
+    expect(names).toContain("One-Arm Dumbbell Row");
+  });
+});
+
+describe("off-day running — every other day", () => {
+  const plan = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+
+  it("alternates run / no-run across each person's off days", () => {
+    for (const p of plan.people) {
+      const offDays = [];
+      for (let i = 0; i < 28; i++) {
+        const key = addDays("2026-11-30", i);
+        const wd = ((i % 7) + 7) % 7; // 0 = Monday … 6 = Sunday (anchor is a Monday)
+        if (wd === 6) continue;
+        if (workoutOn(plan, p, key)) continue;
+        offDays.push(runsOn(plan, p, key));
+      }
+      expect(offDays.length).toBe(12); // 3 off days a week × 4 weeks
+      offDays.forEach((r, i) => expect(r).toBe(i % 2 === 0));
+    }
+  });
+
+  it("turns off entirely when the plan says no off-day runs", () => {
+    const none = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque", offDayRuns: 0 });
+    for (let i = 0; i < 14; i++) {
+      const key = addDays("2026-11-30", i);
+      for (const p of none.people) expect(runsOn(none, p, key)).toBe(false);
+    }
   });
 });
 

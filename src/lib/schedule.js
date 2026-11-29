@@ -14,9 +14,10 @@
 //  What it works out:
 //    1. Who trains on which weekday (A = Mon/Wed/Fri, B = Tue/Thu/Sat),
 //       swapping every week.
-//    2. Which of the 6 workouts each of you gets, from a rotation ordered so a
-//       hard leg day never follows a hard run.
-//    3. Which off days you run on — never the day before a leg day.
+//    2. Which session each of you gets: the Push → Pull → Legs cycle, one
+//       step per training day, starting with Push on Monday Nov 30, 2026.
+//    3. Which off days you run on — every other off day, counted in order
+//       from the anchor.
 //    4. Who is on the treadmill and who is on the bike or the rower, any day
 //       you overlap.
 //    5. Which two days a week carry the machine-free Together core block.
@@ -66,18 +67,33 @@ export const SCHEDULE_A = [1, 3, 5]; // Mon / Wed / Fri
 export const SCHEDULE_B = [2, 4, 6]; // Tue / Thu / Sat
 // Sunday (7) belongs to neither — you both rest.
 
+// ---- the Push / Pull / Legs cycle -----------------------------------
+//  Matt's call, 2026-11-29: the six-workout rotation is replaced by a simple
+//  Push → Pull → Legs cycle — each training day takes the next session in
+//  the cycle. The scheme starts Monday 2026-11-30, and the first training
+//  day of the scheme is a Push day for each of you. A plan created after
+//  that Monday starts its cycle at its own anchor Monday instead. The
+//  three sessions are the program's existing Push, Pull and Legs workouts
+//  — same exercises, same order within the day (the row is Pull, as it
+//  always was); only the dealing changed.
+export const PPL_ROTATION = ["push", "pull", "legs"];
+export const PPL_START = "2026-11-30";
+
 export function makePlan({ anchor, you, partner, youStart = "A", offDayRuns = 2 }) {
+  const start = mondayOf(anchor); // week 0 always begins on a Monday
   return {
     version: 1,
-    anchor: mondayOf(anchor), // week 0 always begins on a Monday
+    anchor: start,
     swapWeekly: true,
     schedules: { A: SCHEDULE_A, B: SCHEDULE_B },
     people: [
       { id: "p1", name: you, start: youStart },
       { id: "p2", name: partner, start: youStart === "A" ? "B" : "A" },
     ],
-    rotation: autoOrderRotation(),
-    offDayRuns, // runs per person per week; 0 turns off-day cardio off
+    rotation: [...PPL_ROTATION],
+    // The Monday the Push/Pull/Legs cycle starts counting from.
+    cycleStart: start < PPL_START ? PPL_START : start,
+    offDayRuns, // >0 turns off-day running on (every other off day); 0 is off
     together: true,
   };
 }
@@ -86,6 +102,11 @@ export const personById = (plan, id) => plan.people.find((p) => p.id === id);
 export const partnerOf = (plan, id) => plan.people.find((p) => p.id !== id);
 
 // ---- rotation ordering --------------------------------------------
+//  RETAINED from the six-workout era — makePlan no longer deals these; the
+//  rotation is the fixed Push → Pull → Legs cycle above. The scorer stays
+//  because it documents why the old order was safe, and so nothing quietly
+//  resurrects the six-workout deal.
+//
 //  Order the six workouts so that, as one person cycles them one per training
 //  day, the sequence respects recovery. Only 720 permutations, so we score all
 //  of them and take the best rather than hand-tuning an order that quietly
@@ -164,21 +185,24 @@ export function trainsOn(plan, person, key) {
   return plan.schedules[letter].includes(isoWeekday(key));
 }
 
-// How many training days this person has had since the anchor, up to but not
-// including `key`. That count, mod the rotation length, is their workout.
-function trainingDaysBefore(plan, person, key) {
-  const start = dayNum(plan.anchor);
+// How many training days this person has had in [fromKey, key). Counted
+// from the cycle start, that count mod the rotation length is their place
+// in the Push → Pull → Legs cycle; counted from the anchor, it's their
+// place in the days before the cycle began.
+function trainingDaysInRange(plan, person, fromKey, key) {
+  const anchorDay = dayNum(plan.anchor);
+  const start = Math.max(dayNum(fromKey), anchorDay);
   const target = dayNum(key);
-  if (target < start) return null;
-  const fullWeeks = Math.floor((target - start) / 7);
-  const dayInWeek = target - start - fullWeeks * 7; // 0 = Monday
-
+  if (target <= start) return 0;
   let count = 0;
-  for (let w = 0; w < fullWeeks; w++) {
-    count += plan.schedules[scheduleLetter(plan, person, w)].length;
+  const firstWeek = Math.floor((start - anchorDay) / 7);
+  const lastWeek = Math.floor((target - 1 - anchorDay) / 7);
+  for (let w = firstWeek; w <= lastWeek; w++) {
+    for (const wd of plan.schedules[scheduleLetter(plan, person, w)]) {
+      const dn = anchorDay + w * 7 + (wd - 1);
+      if (dn >= start && dn < target) count++;
+    }
   }
-  const thisWeek = plan.schedules[scheduleLetter(plan, person, fullWeeks)];
-  count += thisWeek.filter((wd) => wd - 1 < dayInWeek).length;
   return count;
 }
 
@@ -186,49 +210,57 @@ function trainingDaysBefore(plan, person, key) {
 export function workoutOn(plan, person, key) {
   if (isoWeekday(key) === 7) return null; // Sunday — both rest
   if (!trainsOn(plan, person, key)) return null;
-  const n = trainingDaysBefore(plan, person, key);
-  if (n == null) return null;
+  // The cycle counts from the scheme's start, so the first training day of
+  // the scheme is always Push. Days before the start count from the anchor,
+  // as they always did. (Plans stored before the cycle existed carry no
+  // cycleStart and count from the anchor throughout, until the app's
+  // migration fills it in.)
+  const from =
+    plan.cycleStart && dayNum(key) >= dayNum(plan.cycleStart) ? plan.cycleStart : plan.anchor;
+  const n = trainingDaysInRange(plan, person, from, key);
   const rot = plan.rotation;
   return WORKOUT_BY_ID[rot[((n % rot.length) + rot.length) % rot.length]];
 }
 
-// The person's next training date strictly after `key` (searches a fortnight).
-function nextTrainingDay(plan, person, key) {
-  for (let i = 1; i <= 14; i++) {
-    const k = addDays(key, i);
-    if (trainsOn(plan, person, k)) return k;
+// ---- off-day cardio ------------------------------------------------
+//  "Running every other day" (Matt, 2026-11-29): on the days you aren't
+//  lifting, a run lands on every other one — run, mobility, run, mobility —
+//  counted in order from the anchor so both phones agree on which is which.
+//
+//  The old placement also kept runs off the day before a leg-dominant
+//  session. Under the Push/Pull/Legs cycle that guard starved one partner's
+//  runs entirely — their run days kept landing the day before Legs — and
+//  the off-day run is an easy conversational run, not a session, so the
+//  guard went with the old rotation. plan.offDayRuns still gates the
+//  feature: 0 turns off-day running off.
+
+// This person's off days (Mon–Sat days they don't lift), counted in order
+// from the anchor, up to but not including `key`. Every full week holds
+// exactly three off days, so the count is weeks × 3 plus this week's off
+// days before `key`. The 1st, 3rd, 5th… off day (even counts) is a run day.
+function offDayOrdinal(plan, person, key) {
+  const wIdx = weekIndex(plan, key);
+  if (wIdx < 0) return null;
+  const weekStart = addDays(plan.anchor, wIdx * 7);
+  let n = wIdx * 3;
+  for (let k = weekStart; dayNum(k) < dayNum(key); k = addDays(k, 1)) {
+    if (isoWeekday(k) !== 7 && !trainsOn(plan, person, k)) n++;
   }
-  return null;
+  return n;
 }
 
-// ---- off-day cardio ------------------------------------------------
-//  "Make it so the hardest leg day isn't the day after one of us is running."
-//
-//  Because you two alternate days, EVERY off day is followed by a training
-//  day — so if you ran on every off day, every leg day would land the morning
-//  after a run and the rule would be unsatisfiable. Hence: a fixed number of
-//  runs per week (2 by default), placed only on off days that are NOT
-//  immediately followed by a leg-dominant session.
-
 export function offDayRunsInWeek(plan, person, wIdx) {
-  const quota = plan.offDayRuns ?? 0;
-  if (quota <= 0 || wIdx < 0) return [];
+  if ((plan.offDayRuns ?? 0) <= 0 || wIdx < 0) return [];
   const weekStart = addDays(plan.anchor, wIdx * 7);
-  const candidates = [];
+  const out = [];
 
   for (let i = 0; i < 6; i++) {
     // Mon–Sat; Sunday is a true rest day for both
     const k = addDays(weekStart, i);
     if (trainsOn(plan, person, k)) continue; // you lift that day, no extra run
-
-    const next = nextTrainingDay(plan, person, k);
-    if (next && dayNum(next) === dayNum(k) + 1) {
-      const w = workoutOn(plan, person, next);
-      if (w && w.load.leg >= 2) continue; // running the day before a leg day — skip
-    }
-    candidates.push(k);
+    if (offDayOrdinal(plan, person, k) % 2 === 0) out.push(k);
   }
-  return candidates.slice(0, quota);
+  return out;
 }
 
 export function runsOn(plan, person, key) {
@@ -395,7 +427,7 @@ export function agendaFor(plan, personId, key) {
     trains: !!workout,
     // Your off-day run, on whichever machine your partner left you.
     run: running && machine ? { ...OFF_DAY_CARDIO[machine], machine } : null,
-    // The off day that can't take a run, because a leg day follows it.
+    // The off day between runs — active recovery instead of a run.
     recovery: recovering ? MOBILITY : null,
     machine,
     // The core block you do side by side. On a day you're not lifting, this is
