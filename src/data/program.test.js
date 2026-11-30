@@ -18,18 +18,21 @@ describe("prescription", () => {
 });
 
 describe("forMachine", () => {
-  it("gives a bike ride its own timer when the duration differs", () => {
-    const push = WORKOUTS.find((w) => w.id === "push");
-    const walk = push.blocks.find((b) => b.name === "Finisher").exercises[0];
-    expect(forMachine(walk, "bike").timer).toBe(720);
-    expect(forMachine(walk, "treadmill").timer).toBe(600);
+  it("keeps every lifting-day finisher at 5 minutes on every machine", () => {
+    // Matt, 2026-11-29: no long steady finishers (the old 12-minute bike
+    // ride) — lifting days have to fit inside 45–60 minutes.
+    for (const id of ["push", "pull", "legs"]) {
+      const w = WORKOUTS.find((x) => x.id === id);
+      const fin = w.blocks.find((b) => b.name === "Finisher").exercises[0];
+      for (const m of ["treadmill", "bike", "rower"]) expect(forMachine(fin, m).timer, `${id}/${m}`).toBe(300);
+    }
   });
   it("resolves the water rower the same way", () => {
     const push = WORKOUTS.find((w) => w.id === "push");
     const walk = push.blocks.find((b) => b.name === "Finisher").exercises[0];
     const row = forMachine(walk, "rower");
     expect(row.n).toBe("Steady row");
-    expect(row.timer).toBe(720);
+    expect(row.timer).toBe(300);
   });
 });
 

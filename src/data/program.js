@@ -280,16 +280,20 @@ export const WORKOUTS = [
         ],
       },
       {
+        // Lifting-day finishers are a 5-minute flush on EVERY machine
+        // (Matt, 2026-11-29): the session has to fit inside 45–60 minutes,
+        // and the real conditioning now lives on the run days — no long
+        // steady rides hiding at the end of a lifting day.
         name: "Finisher",
         exercises: [
           {
             n: "Incline walk",
-            s: "10 minutes",
+            s: "5 minutes",
             d: "cardio",
-            timer: 600,
+            timer: 300,
             eq: EQ.CARDIO,
-            bike: { n: "Steady ride", s: "12 minutes, moderate resistance", timer: 720 },
-            rower: { n: "Steady row", s: "12 minutes, moderate pace", timer: 720 },
+            bike: { n: "Steady ride", s: "5 minutes, moderate resistance", timer: 300 },
+            rower: { n: "Steady row", s: "5 minutes, moderate pace", timer: 300 },
           },
         ],
       },
@@ -319,12 +323,12 @@ export const WORKOUTS = [
         exercises: [
           {
             n: "Steady jog",
-            s: "15 minutes",
+            s: "5 minutes",
             d: "cardio",
-            timer: 900,
+            timer: 300,
             eq: EQ.CARDIO,
-            bike: { n: "Steady ride", s: "18 minutes, moderate–hard", timer: 1080 },
-            rower: { n: "Steady row", s: "18 minutes, moderate–hard pace", timer: 1080 },
+            bike: { n: "Steady ride", s: "5 minutes, moderate–hard", timer: 300 },
+            rower: { n: "Steady row", s: "5 minutes, moderate–hard pace", timer: 300 },
           },
         ],
       },
@@ -362,12 +366,12 @@ export const WORKOUTS = [
         exercises: [
           {
             n: "Incline walk",
-            s: "10 minutes",
+            s: "5 minutes",
             d: "cardio",
-            timer: 600,
+            timer: 300,
             eq: EQ.CARDIO,
-            bike: { n: "Easy spin", s: "12 minutes, light resistance", timer: 720 },
-            rower: { n: "Easy row", s: "12 minutes, light pace", timer: 720 },
+            bike: { n: "Easy spin", s: "5 minutes, light resistance", timer: 300 },
+            rower: { n: "Easy row", s: "5 minutes, light pace", timer: 300 },
           },
         ],
       },
