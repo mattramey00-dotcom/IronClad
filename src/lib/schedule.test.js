@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, addDays, machineFor, workoutOn, runsOn, partnerOf, PPL_ROTATION } from "./schedule.js";
+import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, addDays, machineFor, workoutOn, runsOn, offDayRunsInWeek, partnerOf, PPL_ROTATION } from "./schedule.js";
 import { rotatingAccessory, HOME_LIBRARY, LIBRARY } from "../data/program.js";
 
 describe("rollSelected (midnight rollover)", () => {
@@ -127,21 +127,28 @@ describe("push / pull / legs cycle", () => {
   });
 });
 
-describe("off-day running — every other day", () => {
+describe("off-day running — every off day but the one before Legs", () => {
   const plan = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
 
-  it("alternates run / no-run across each person's off days", () => {
+  it("runs on every off day except the single one before the Legs session", () => {
     for (const p of plan.people) {
-      const offDays = [];
-      for (let i = 0; i < 28; i++) {
-        const key = addDays("2026-11-30", i);
-        const wd = ((i % 7) + 7) % 7; // 0 = Monday … 6 = Sunday (anchor is a Monday)
-        if (wd === 6) continue;
-        if (workoutOn(plan, p, key)) continue;
-        offDays.push(runsOn(plan, p, key));
+      for (let w = 0; w < 8; w++) {
+        const runs = offDayRunsInWeek(plan, p, w);
+        expect(runs.length, `week ${w}`).toBe(2); // 3 off days − the pre-Legs one
+        // Every non-run off day is followed by this person's Legs session,
+        // and no run day is.
+        const weekStart = addDays("2026-11-30", w * 7);
+        for (let i = 0; i < 6; i++) {
+          const k = addDays(weekStart, i);
+          if (workoutOn(plan, p, k)) continue;
+          let next = null;
+          for (let j = 1; j <= 7 && !next; j++) {
+            const nk = addDays(k, j);
+            if (workoutOn(plan, p, nk)) next = workoutOn(plan, p, nk);
+          }
+          expect(runsOn(plan, p, k), k).toBe(next?.id !== "legs");
+        }
       }
-      expect(offDays.length).toBe(12); // 3 off days a week × 4 weeks
-      offDays.forEach((r, i) => expect(r).toBe(i % 2 === 0));
     }
   });
 

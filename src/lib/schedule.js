@@ -16,8 +16,8 @@
 //       swapping every week.
 //    2. Which session each of you gets: the Push → Pull → Legs cycle, one
 //       step per training day, starting with Push on Monday Nov 30, 2026.
-//    3. Which off days you run on — every other off day, counted in order
-//       from the anchor.
+//    3. Which off days you run on — every off day except the one before a
+//       Legs session, which stays a mobility day.
 //    4. Who is on the treadmill and who is on the bike or the rower, any day
 //       you overlap.
 //    5. Which two days a week carry the machine-free Together core block.
@@ -93,7 +93,7 @@ export function makePlan({ anchor, you, partner, youStart = "A", offDayRuns = 2 
     rotation: [...PPL_ROTATION],
     // The Monday the Push/Pull/Legs cycle starts counting from.
     cycleStart: start < PPL_START ? PPL_START : start,
-    offDayRuns, // >0 turns off-day running on (every other off day); 0 is off
+    offDayRuns, // >0 turns off-day running on (all off days but the pre-Legs one); 0 is off
     together: true,
   };
 }
@@ -223,30 +223,29 @@ export function workoutOn(plan, person, key) {
 }
 
 // ---- off-day cardio ------------------------------------------------
-//  "Running every other day" (Matt, 2026-11-29): on the days you aren't
-//  lifting, a run lands on every other one — run, mobility, run, mobility —
-//  counted in order from the anchor so both phones agree on which is which.
+//  Off days are run days (Matt, 2026-11-29) — with ONE exception: the off
+//  day right before a Legs session stays a mobility day, so the legs get
+//  an easy day before their session. Every other off day is a run.
 //
-//  The old placement also kept runs off the day before a leg-dominant
-//  session. Under the Push/Pull/Legs cycle that guard starved one partner's
-//  runs entirely — their run days kept landing the day before Legs — and
-//  the off-day run is an easy conversational run, not a session, so the
-//  guard went with the old rotation. plan.offDayRuns still gates the
-//  feature: 0 turns off-day running off.
+//  The week always works out the same for both people: three lifting days
+//  (one of them Legs), three off days, exactly one of which precedes the
+//  Legs session — so two runs and one mobility day each, every week. An
+//  earlier version alternated run / mobility across all off days, and the
+//  version before that kept runs off the day before ANY leg-dominant
+//  session, which under this cycle starved one partner's runs entirely;
+//  keying the single easy day to the Legs session itself can't starve
+//  anyone. plan.offDayRuns still gates the feature: 0 turns it off.
 
-// This person's off days (Mon–Sat days they don't lift), counted in order
-// from the anchor, up to but not including `key`. Every full week holds
-// exactly three off days, so the count is weeks × 3 plus this week's off
-// days before `key`. The 1st, 3rd, 5th… off day (even counts) is a run day.
-function offDayOrdinal(plan, person, key) {
-  const wIdx = weekIndex(plan, key);
-  if (wIdx < 0) return null;
-  const weekStart = addDays(plan.anchor, wIdx * 7);
-  let n = wIdx * 3;
-  for (let k = weekStart; dayNum(k) < dayNum(key); k = addDays(k, 1)) {
-    if (isoWeekday(k) !== 7 && !trainsOn(plan, person, k)) n++;
+// The workout of this person's first lifting day strictly after `key`
+// (null if they don't lift within the next week). Sunday never counts —
+// it's rest for both — so a Saturday whose next session is Monday's Legs
+// still reads as the day before a leg day.
+function nextSessionAfter(plan, person, key) {
+  for (let i = 1; i <= 7; i++) {
+    const k = addDays(key, i);
+    if (trainsOn(plan, person, k)) return workoutOn(plan, person, k);
   }
-  return n;
+  return null;
 }
 
 export function offDayRunsInWeek(plan, person, wIdx) {
@@ -258,7 +257,8 @@ export function offDayRunsInWeek(plan, person, wIdx) {
     // Mon–Sat; Sunday is a true rest day for both
     const k = addDays(weekStart, i);
     if (trainsOn(plan, person, k)) continue; // you lift that day, no extra run
-    if (offDayOrdinal(plan, person, k) % 2 === 0) out.push(k);
+    if (nextSessionAfter(plan, person, k)?.id === "legs") continue; // easy day before Legs
+    out.push(k);
   }
   return out;
 }
@@ -457,7 +457,7 @@ export function agendaFor(plan, personId, key) {
     trains: !!workout,
     // Your off-day run, on whichever machine your partner left you.
     run: running && machine ? { ...OFF_DAY_CARDIO[machine], machine } : null,
-    // The off day between runs — active recovery instead of a run.
+    // The off day before a Legs session — active recovery instead of a run.
     recovery: recovering ? MOBILITY : null,
     machine,
     // The core block you do side by side. On a day you're not lifting, this is

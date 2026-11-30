@@ -579,11 +579,10 @@ export const OFF_DAY_CARDIO = {
 };
 
 // ============================================================
-//  Mobility — the off day between runs
+//  Mobility — the easy off day before a Legs session
 // ============================================================
-//  Runs land on every other off day, so the off days in between would stand
-//  empty without this. Rather than leave them blank, they take low-intensity
-//  work instead.
+//  Every off day is a run day except the one right before a Legs session,
+//  which takes this low-intensity work instead, so the legs arrive fresh.
 //
 //  This is NOT a rest day. Sunday is the only rest day, and it's the only day
 //  the app is allowed to call rest. This one is machine-free and easy on

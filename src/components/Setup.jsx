@@ -150,8 +150,8 @@ export default function Setup({ onReady }) {
       <div style={S.setupBody}>
         You train Mon/Wed/Fri while your partner trains Tue/Thu/Sat, and you swap
         every week. Each of you cycles Push → Pull → Legs, one session per
-        training day, and runs every other off day — and only one of you is
-        ever on the treadmill.
+        training day, and runs every off day but the one before a leg day —
+        and only one of you is ever on the treadmill.
       </div>
 
       <button style={{ ...S.btnAccent, width: "100%", marginBottom: 10 }} onClick={() => setMode("create")}>
@@ -299,7 +299,7 @@ function Create({ onReady, onBack }) {
         <div style={S.segRow}>
           {[
             { v: 0, label: "None" },
-            { v: 2, label: "Every other day" },
+            { v: 2, label: "Most off days" },
           ].map((o) => (
             <button
               key={o.v}
@@ -311,8 +311,9 @@ function Create({ onReady, onBack }) {
           ))}
         </div>
         <div style={S.note}>
-          A run lands on every other day you aren't lifting, alternating with a
-          mobility day, on whichever machine your partner isn't using.
+          You run on every day you aren't lifting, on whichever machine your
+          partner isn't using — except the day before a leg day, which stays
+          an easy mobility day.
         </div>
       </div>
 
