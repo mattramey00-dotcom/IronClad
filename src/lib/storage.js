@@ -221,6 +221,14 @@ export const saveProteinNotified = (personId, key) => write(`proteinnotified:${p
 export const loadExtras = (personId) => readJSON(`extras:${personId}`, {});
 export const saveExtras = (personId, extras) => write(`extras:${personId}`, JSON.stringify(extras));
 
+//  Days where this person took the longer-row swap (see program.js): on a
+//  rowing day that also carries the Together ab block, they traded the ab
+//  work for a longer row. Keyed by date → true. Their call, that day only —
+//  the plan and their partner's day are untouched.
+
+export const loadRowSwaps = (personId) => readJSON(`rowswaps:${personId}`, {});
+export const saveRowSwaps = (personId, rowSwaps) => write(`rowswaps:${personId}`, JSON.stringify(rowSwaps));
+
 // ---- progress photo index (per profile) -----------------------------
 //  Just the index — [{ id, date, angle }] — pointing at blobs held in
 //  IndexedDB (lib/photos.js). The scale wobbles week to week; a photo doesn't.
@@ -353,6 +361,6 @@ export function migrateLegacy(personId) {
 export function resetEverything() {
   ["plan", "me", "apikey", "model", "travel", "wxkey", "lastbackup", "backupnudge", "restnotify", "theme", "tunetraining"].forEach(remove);
   ["p1", "p2"].forEach((id) => {
-    ["progress", "logs", "meals", "weights", "targets", "favmeals", "subs", "extras", "weeklyseen", "water", "supps", "supplog", "weighnudge", "photonudge", "proteinalerts", "proteinnotified", "mealplan"].forEach((k) => remove(`${k}:${id}`));
+    ["progress", "logs", "meals", "weights", "targets", "favmeals", "subs", "extras", "rowswaps", "weeklyseen", "water", "supps", "supplog", "weighnudge", "photonudge", "proteinalerts", "proteinnotified", "mealplan"].forEach((k) => remove(`${k}:${id}`));
   });
 }

@@ -575,6 +575,16 @@ export const TOGETHER = {
 };
 
 // ============================================================
+//  The longer-row swap — offered when a rowing day meets the ab work
+// ============================================================
+//  When the row and the abs land on the same day — you're on the rower for
+//  your session and the Together block is on your day too — the app offers
+//  this as a suggestion (Matt, 2026-11-29): trade the ab work for a longer
+//  row. It's an offer, never automatic: the scheduler only marks the block,
+//  and swapping is that person's call for that day alone.
+export const LONGER_ROW = { n: "Longer row", s: "15 minutes, steady pace", d: "cardio", timer: 900, eq: EQ.CARDIO };
+
+// ============================================================
 //  Off-day cardio — the run you do on the day you aren't lifting
 // ============================================================
 export const OFF_DAY_CARDIO = {

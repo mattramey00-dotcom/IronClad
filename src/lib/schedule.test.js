@@ -265,3 +265,32 @@ describe("pull day curl placement", () => {
     }
   });
 });
+
+describe("the longer-row swap offer", () => {
+  const plan = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+
+  it("rides along on the Together block exactly when the day is a rowing day", () => {
+    // Matt, 2026-11-29: when the row and the ab work land on the same day,
+    // offer a longer row in place of the ab work — a suggestion, not a swap
+    // the schedule makes on its own.
+    let offers = 0;
+    let togetherDays = 0;
+    for (const p of plan.people) {
+      for (let i = 0; i < 56; i++) {
+        const key = addDays("2026-11-30", i);
+        const ag = agendaFor(plan, p.id, key);
+        const block = blocksFor(ag).find((b) => b.isTogether);
+        if (!block) continue;
+        togetherDays++;
+        expect(!!block.rowSwap, `${p.name} ${key}`).toBe(ag.machine === "rower");
+        if (block.rowSwap) {
+          offers++;
+          expect(block.rowSwap.n).toBe("Longer row");
+          expect(block.rowSwap.timer).toBe(900);
+        }
+      }
+    }
+    expect(togetherDays).toBeGreaterThan(10);
+    expect(offers).toBeGreaterThan(0);
+  });
+});

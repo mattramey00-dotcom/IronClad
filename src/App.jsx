@@ -21,6 +21,7 @@ import {
   loadLogs, saveLogs, migrateLegacy, encodePlan, resetEverything,
   loadMeals, saveMeals, loadWeights, saveWeights, loadTargets, saveTargets,
   loadFavMeals, saveFavMeals, loadPhotos, savePhotos, loadSubs, saveSubs, loadExtras, saveExtras,
+  loadRowSwaps, saveRowSwaps,
   loadWater, saveWater, loadSupps, saveSupps, loadSuppLog, saveSuppLog,
   loadApiKey, saveApiKey, loadModel, saveModel, loadTravel, saveTravel,
   loadWxKey, saveWxKey,
@@ -86,6 +87,7 @@ export default function App() {
   const [favMeals, setFavMeals] = useState([]);
   const [subs, setSubs] = useState({});
   const [extras, setExtras] = useState({});
+  const [rowSwaps, setRowSwaps] = useState({});
   const [water, setWater] = useState({});
   const [supps, setSupps] = useState([]);
   const [suppLog, setSuppLog] = useState({});
@@ -180,6 +182,7 @@ export default function App() {
     setFavMeals(loadFavMeals(me));
     setSubs(loadSubs(me));
     setExtras(loadExtras(me));
+    setRowSwaps(loadRowSwaps(me));
     setWater(loadWater(me));
     setSupps(loadSupps(me));
     setSuppLog(loadSuppLog(me));
@@ -471,7 +474,38 @@ function Trainer({
 
   const agenda = useMemo(() => agendaFor(plan, me, selected), [plan, me, selected]);
   const week = useMemo(() => weekAgenda(plan, me, selected), [plan, me, selected]);
-  const blocks = useMemo(() => blocksFor(agenda), [agenda]);
+  const blocks = useMemo(() => {
+    const raw = blocksFor(agenda);
+    // The longer-row swap, taken: on a rowing day that also carries the ab
+    // work, this person traded the Together block for a longer row. Their
+    // day only — the block below is rebuilt, nothing shared changes.
+    if (!rowSwaps[selected]) return raw;
+    return raw.map((b) =>
+      b.rowSwap
+        ? {
+            ...b,
+            name: "Longer row",
+            note: "You swapped today's ab work for a longer row. Your partner's ab work is unchanged.",
+            exercises: [b.rowSwap],
+            isTogether: false,
+            rowSwapped: true,
+          }
+        : b,
+    );
+  }, [agenda, rowSwaps, selected]);
+
+  const toggleRowSwap = () => {
+    const next = { ...rowSwaps };
+    if (next[selected]) delete next[selected];
+    else next[selected] = true;
+    setRowSwaps(next);
+    saveRowSwaps(me, next);
+  };
+  const rowSwapChipStyle = {
+    display: "inline-flex", alignItems: "center", gap: 7, margin: "0 0 10px",
+    padding: "6px 11px", borderRadius: 999, background: "var(--surface-2)",
+    border: "1px solid var(--border-hi)", fontSize: 12, color: "var(--text)", cursor: "pointer",
+  };
 
   // Which week we're looking at, so the ‹ › nav can label it and offer a jump
   // back to today. Moving `selected` a week at a time lets you backfill or fix
@@ -1458,8 +1492,18 @@ function Trainer({
             {block.isExtra && <Icon name="plus" size={12} />}
             {block.isTogether ? `${block.name} · with ${other.name}` : block.name}
           </div>
-          {(block.isTogether || block.isRecovery || block.isExtra) && (
+          {(block.isTogether || block.isRecovery || block.isExtra || block.rowSwapped) && (
             <div style={S.blockNote}>{block.note}</div>
+          )}
+          {block.rowSwap && !block.rowSwapped && (
+            <button style={rowSwapChipStyle} onClick={toggleRowSwap}>
+              Rather row? Swap today's ab work for a longer row — 15 min
+            </button>
+          )}
+          {block.rowSwapped && (
+            <button style={rowSwapChipStyle} onClick={toggleRowSwap}>
+              Back to the ab work
+            </button>
           )}
 
           {block.circuit ? (

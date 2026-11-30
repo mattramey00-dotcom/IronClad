@@ -24,7 +24,7 @@
 // ============================================================
 
 import {
-  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, EQ, rotatingAccessory, musclesFor,
+  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, LONGER_ROW, EQ, rotatingAccessory, musclesFor,
 } from "../data/program.js";
 
 export const WORKOUT_SHORTS = Object.fromEntries(WORKOUTS.map((w) => [w.id, w.short]));
@@ -550,7 +550,13 @@ export function blocksFor(agenda) {
     blocks.push({ ...MOBILITY, isRecovery: true });
   }
   if (agenda.together) {
-    blocks.push({ ...TOGETHER, isTogether: true });
+    const block = { ...TOGETHER, isTogether: true };
+    // When the row and the ab work land on the same day — this person's
+    // session is on the rower and the Together block is on their day too —
+    // the block carries the longer-row swap as a suggestion. The app offers
+    // it; taking it is that person's call, for that day only.
+    if (agenda.machine === "rower") block.rowSwap = LONGER_ROW;
+    blocks.push(block);
   }
   return blocks;
 }
