@@ -528,8 +528,8 @@ function Trainer({
     border: "1px solid var(--border-hi)", fontSize: 12, color: "var(--text)", cursor: "pointer",
   };
 
-  // Everyone's day at a glance (Matt's ask, 2026-11-30): under the day's
-  // exercises, one collapsible per person — tap a name to see exactly what
+  // Everyone's day at a glance (Matt's ask, 2026-11-30): at the top of the
+  // day view, one collapsible per person — tap a name to see exactly what
   // that person is doing today, exercise by exercise; collapse it to keep
   // scrolling. Read-only peek: no checks, no timers, and it never touches
   // the other person's own states (their subs, their row swap) — it's the
@@ -1425,6 +1425,66 @@ function Trainer({
       {/* ============ TRAIN ============ */}
       {tab === "train" && (
       <>
+      {/* Everyone's day — a collapsible per person, at the top of the day
+          view, right before the You / partner / Together summary (Matt's
+          placement, 2026-11-30). Tap a name to see that person's full list
+          for the selected day; collapse it to move on. Read-only. */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 2px 8px" }}>
+          Everyone's day
+        </div>
+        {peopleDays.map(({ person: p, agenda: ag, blocks: pBlocks, summary }) => {
+          const open = !!openPeople[p.id];
+          return (
+            <div key={p.id} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, marginBottom: 10, overflow: "hidden" }}>
+              <button
+                onClick={() => togglePersonDay(p.id)}
+                aria-expanded={open}
+                style={{
+                  display: "flex", alignItems: "center", gap: 8, width: "100%",
+                  background: "var(--surface-2)", border: "none", padding: "12px 14px",
+                  cursor: "pointer", fontFamily: "inherit", textAlign: "left",
+                }}
+              >
+                <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>{p.name}</span>
+                <span style={{ fontSize: 12.5, color: "var(--text-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>
+                <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: ACCENT, fontWeight: 700, flexShrink: 0 }}>
+                  {open ? "Hide" : "Show"}
+                  <Icon name="chevron" size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s ease" }} />
+                </span>
+              </button>
+              {open && (
+                <div style={{ padding: "4px 14px 12px" }}>
+                  {pBlocks.length === 0 && (
+                    <div style={{ ...S.blockNote, marginTop: 8 }}>Rest day — nothing scheduled.</div>
+                  )}
+                  {pBlocks.map((b, bi) => (
+                    <div key={bi} style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: b.isTogether ? ACCENT : "var(--text-dim)" }}>
+                        {{ "Your run": "Run", "Your ride": "Ride", "Your row": "Row" }[b.name] || b.name}
+                        {b.isTogether ? ` · with ${plan.people.find((q) => q.id !== p.id)?.name ?? ""}` : ""}
+                      </div>
+                      {b.exercises.map((raw, ei) => {
+                        const ex = forMachine(raw, ag.machine);
+                        return (
+                          <div key={ei} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "5px 0", borderBottom: "1px solid var(--border)" }}>
+                            <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--text)" }}>{ex.n}</div>
+                            <div style={{ fontSize: 12.5, color: "var(--text-dim)", textAlign: "right" }}>{ex.s}</div>
+                          </div>
+                        );
+                      })}
+                      {b.rowSwap && (
+                        <div style={S.blockNote}>Or swap the ab work for a longer row — 15 min.</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
       {/* The day */}
       <div style={S.dayCard} key={selected}>
         <div style={{ animation: "fade .4s ease" }}>
@@ -1665,65 +1725,6 @@ function Trainer({
           )}
         </div>
       ))}
-
-      {/* Everyone's day — a collapsible per person, under the exercises.
-          Tap a name to see that person's full list for the selected day;
-          collapse it to keep scrolling to your own. Read-only. */}
-      <div style={{ marginTop: 6, marginBottom: 14 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 2px 8px" }}>
-          Everyone's day
-        </div>
-        {peopleDays.map(({ person: p, agenda: ag, blocks: pBlocks, summary }) => {
-          const open = !!openPeople[p.id];
-          return (
-            <div key={p.id} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, marginBottom: 10, overflow: "hidden" }}>
-              <button
-                onClick={() => togglePersonDay(p.id)}
-                aria-expanded={open}
-                style={{
-                  display: "flex", alignItems: "center", gap: 8, width: "100%",
-                  background: "var(--surface-2)", border: "none", padding: "12px 14px",
-                  cursor: "pointer", fontFamily: "inherit", textAlign: "left",
-                }}
-              >
-                <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>{p.name}</span>
-                <span style={{ fontSize: 12.5, color: "var(--text-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>
-                <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: ACCENT, fontWeight: 700, flexShrink: 0 }}>
-                  {open ? "Hide" : "Show"}
-                  <Icon name="chevron" size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s ease" }} />
-                </span>
-              </button>
-              {open && (
-                <div style={{ padding: "4px 14px 12px" }}>
-                  {pBlocks.length === 0 && (
-                    <div style={{ ...S.blockNote, marginTop: 8 }}>Rest day — nothing scheduled.</div>
-                  )}
-                  {pBlocks.map((b, bi) => (
-                    <div key={bi} style={{ marginTop: 10 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: b.isTogether ? ACCENT : "var(--text-dim)" }}>
-                        {{ "Your run": "Run", "Your ride": "Ride", "Your row": "Row" }[b.name] || b.name}
-                        {b.isTogether ? ` · with ${plan.people.find((q) => q.id !== p.id)?.name ?? ""}` : ""}
-                      </div>
-                      {b.exercises.map((raw, ei) => {
-                        const ex = forMachine(raw, ag.machine);
-                        return (
-                          <div key={ei} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "5px 0", borderBottom: "1px solid var(--border)" }}>
-                            <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--text)" }}>{ex.n}</div>
-                            <div style={{ fontSize: 12.5, color: "var(--text-dim)", textAlign: "right" }}>{ex.s}</div>
-                          </div>
-                        );
-                      })}
-                      {b.rowSwap && (
-                        <div style={S.blockNote}>Or swap the ab work for a longer row — 15 min.</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
 
       {!agenda.isRest && (
         <div style={S.footer}>
