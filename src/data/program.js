@@ -313,9 +313,14 @@ export const WORKOUTS = [
           { n: "Barbell Bent-Over Row", s: "4 × 6–8", d: "row", eq: EQ.BARBELL },
           { n: "One-Arm Dumbbell Row", s: "3 × 8–12 each", d: "row", eq: EQ.BENCH },
           { n: "Dumbbell Rear Delt Fly", s: "3 × 12–15", d: "raise", eq: EQ.DUMBBELL },
+          // The day's two curls are deliberately NOT next to each other
+          // (Matt, 2026-11-29): the hinge sits between them, and the
+          // rotating accessory — usually another curl on this day — swaps
+          // into the later slot, so no Pull day ever shows two curls in
+          // a row.
+          { n: "Barbell Curl", s: "3 × 8–10", d: "curl", eq: EQ.BARBELL },
           { n: "Barbell Romanian Deadlift", s: "3 × 8–10", d: "hinge", eq: EQ.BARBELL },
           { n: "Dumbbell Hammer Curl", s: "3 × 10–12", d: "curl", eq: EQ.DUMBBELL },
-          { n: "Barbell Curl", s: "3 × 8–10", d: "curl", eq: EQ.BARBELL },
         ],
       },
       {

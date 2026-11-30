@@ -239,3 +239,29 @@ describe("machine avoidance — Jacque never gets the bike", () => {
     }
   });
 });
+
+describe("pull day curl placement", () => {
+  const plan = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+
+  it("never shows two curl movements in a row on a Pull day", () => {
+    // Matt, 2026-11-29: Pull ended hammer curl + barbell curl back to back,
+    // and most weeks the rotating accessory swapped in a third curl look.
+    for (const p of plan.people) {
+      let pullDays = 0;
+      for (let i = 0; i < 84; i++) {
+        const key = addDays("2026-11-30", i);
+        const ag = agendaFor(plan, p.id, key);
+        if (!ag.trains || ag.workout.id !== "pull") continue;
+        pullDays++;
+        const kinds = blocksFor(ag).flatMap((b) => b.exercises.map((e) => e.d));
+        // The day keeps both its curls (volume unchanged)…
+        expect(kinds.filter((d) => d === "curl").length, key).toBe(2);
+        // …but they are never adjacent.
+        for (let j = 1; j < kinds.length; j++) {
+          expect(kinds[j] === "curl" && kinds[j - 1] === "curl", `${key} slot ${j}`).toBe(false);
+        }
+      }
+      expect(pullDays).toBeGreaterThan(8);
+    }
+  });
+});
