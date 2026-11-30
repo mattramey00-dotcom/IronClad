@@ -34,5 +34,17 @@ describe("app render smoke test", () => {
     expect(text).not.toContain("Set up your rotation");
     expect(text).toContain("This week");
     expect(text.length).toBeGreaterThan(200);
+    // The per-person collapsible section renders under the exercises, one
+    // header per person (Matt's ask, 2026-11-30).
+    expect(text).toContain("Everyone's day");
+
+    // Expanding Jacque's header shows her own exercises for the day.
+    const btn = [...container.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-expanded") !== null && b.textContent.includes("Jacque"),
+    );
+    expect(btn).toBeTruthy();
+    await act(async () => { btn.click(); });
+    const openText = container.textContent || "";
+    expect(openText.length).toBeGreaterThan(text.length);
   });
 });

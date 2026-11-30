@@ -392,6 +392,7 @@ function Trainer({
   const [prFlash, setPrFlash] = useState(null); // { ex, e1rm, w, r } — a just-hit PR toast
   const [showMuscleTarget, setShowMuscleTarget] = useState(false); // the tap-a-muscle picker
   const [openEx, setOpenEx] = useState(null); // { blockName, ex } — the focused exercise modal
+  const [openPeople, setOpenPeople] = useState({}); // the per-person day peek: which names are expanded
   const [prFire, setPrFire] = useState(0); // bump to set the screen edges alight on a PR
   const fireConfetti = () => setCelebrate((c) => c + 1);
   const fireBorder = () => setPrFire((c) => c + 1);
@@ -526,6 +527,25 @@ function Trainer({
     padding: "6px 11px", borderRadius: 999, background: "var(--surface-2)",
     border: "1px solid var(--border-hi)", fontSize: 12, color: "var(--text)", cursor: "pointer",
   };
+
+  // Everyone's day at a glance (Matt's ask, 2026-11-30): under the day's
+  // exercises, one collapsible per person — tap a name to see exactly what
+  // that person is doing today, exercise by exercise; collapse it to keep
+  // scrolling. Read-only peek: no checks, no timers, and it never touches
+  // the other person's own states (their subs, their row swap) — it's the
+  // shared plan's prescription for them, machine-resolved like their own
+  // view. Both phones compute both days identically from the shared plan.
+  const peopleDays = useMemo(() => plan.people.map((p) => {
+    const ag = agendaFor(plan, p.id, selected);
+    const parts = [];
+    if (ag.isRest) parts.push("Rest day");
+    if (ag.trains) parts.push(ag.workout.title);
+    if (ag.run) parts.push(ag.sprints ? "Run + sprints" : "Run");
+    if (ag.recovery) parts.push("Mobility");
+    if (ag.together) parts.push("Together core");
+    return { person: p, agenda: ag, blocks: blocksFor(ag), summary: parts.join(" · ") };
+  }), [plan, selected]);
+  const togglePersonDay = (id) => setOpenPeople((o) => ({ ...o, [id]: !o[id] }));
 
   // Which week we're looking at, so the ‹ › nav can label it and offer a jump
   // back to today. Moving `selected` a week at a time lets you backfill or fix
@@ -1645,6 +1665,65 @@ function Trainer({
           )}
         </div>
       ))}
+
+      {/* Everyone's day — a collapsible per person, under the exercises.
+          Tap a name to see that person's full list for the selected day;
+          collapse it to keep scrolling to your own. Read-only. */}
+      <div style={{ marginTop: 6, marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 2px 8px" }}>
+          Everyone's day
+        </div>
+        {peopleDays.map(({ person: p, agenda: ag, blocks: pBlocks, summary }) => {
+          const open = !!openPeople[p.id];
+          return (
+            <div key={p.id} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, marginBottom: 10, overflow: "hidden" }}>
+              <button
+                onClick={() => togglePersonDay(p.id)}
+                aria-expanded={open}
+                style={{
+                  display: "flex", alignItems: "center", gap: 8, width: "100%",
+                  background: "var(--surface-2)", border: "none", padding: "12px 14px",
+                  cursor: "pointer", fontFamily: "inherit", textAlign: "left",
+                }}
+              >
+                <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>{p.name}</span>
+                <span style={{ fontSize: 12.5, color: "var(--text-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>
+                <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: ACCENT, fontWeight: 700, flexShrink: 0 }}>
+                  {open ? "Hide" : "Show"}
+                  <Icon name="chevron" size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s ease" }} />
+                </span>
+              </button>
+              {open && (
+                <div style={{ padding: "4px 14px 12px" }}>
+                  {pBlocks.length === 0 && (
+                    <div style={{ ...S.blockNote, marginTop: 8 }}>Rest day — nothing scheduled.</div>
+                  )}
+                  {pBlocks.map((b, bi) => (
+                    <div key={bi} style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: b.isTogether ? ACCENT : "var(--text-dim)" }}>
+                        {{ "Your run": "Run", "Your ride": "Ride", "Your row": "Row" }[b.name] || b.name}
+                        {b.isTogether ? ` · with ${plan.people.find((q) => q.id !== p.id)?.name ?? ""}` : ""}
+                      </div>
+                      {b.exercises.map((raw, ei) => {
+                        const ex = forMachine(raw, ag.machine);
+                        return (
+                          <div key={ei} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "5px 0", borderBottom: "1px solid var(--border)" }}>
+                            <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--text)" }}>{ex.n}</div>
+                            <div style={{ fontSize: 12.5, color: "var(--text-dim)", textAlign: "right" }}>{ex.s}</div>
+                          </div>
+                        );
+                      })}
+                      {b.rowSwap && (
+                        <div style={S.blockNote}>Or swap the ab work for a longer row — 15 min.</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       {!agenda.isRest && (
         <div style={S.footer}>
