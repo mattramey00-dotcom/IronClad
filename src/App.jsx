@@ -129,6 +129,22 @@ export default function App() {
     savePlan(next);
     setPlan(next);
   }, [plan]);
+
+  // Jacque doesn't use the bike (Matt's call, 2026-11-29): machineFor never
+  // deals a machine listed in a person's `avoid`. Stored plans predate the
+  // field, so stamp it here, keyed on her name — the shared plan carries
+  // the same names on both phones, so both rewrite identically, no sync.
+  useEffect(() => {
+    if (!plan?.people) return;
+    const idx = plan.people.findIndex((p) => p.name?.trim().toLowerCase() === "jacque");
+    if (idx < 0 || plan.people[idx].avoid?.includes("bike")) return;
+    const people = plan.people.map((p, i) =>
+      i === idx ? { ...p, avoid: [...(p.avoid || []), "bike"] } : p
+    );
+    const next = { ...plan, people };
+    savePlan(next);
+    setPlan(next);
+  }, [plan]);
   const [openLog, setOpenLog] = useState(null);
   const [video, setVideo] = useState(null);
   const [showHistory, setShowHistory] = useState(false);

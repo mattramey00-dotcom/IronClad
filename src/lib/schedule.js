@@ -338,10 +338,40 @@ export function machineFor(plan, person, key) {
     !!otherWorkout || togetherDaysInWeek(plan, weekIndex(plan, key)).includes(key);
   const secondary = partnerOnFloor ? "bike" : secondaryMachineFor(key);
 
-  if (myDemand > theirDemand) return "treadmill";
-  if (myDemand < theirDemand) return secondary;
-  // Tied demand — break it deterministically so both phones agree.
-  return person.id < other.id ? "treadmill" : secondary;
+  // Who takes the treadmill: the higher run demand, ties broken
+  // deterministically so both phones agree. The other takes the secondary.
+  const iTakeTreadmill =
+    myDemand > theirDemand || (myDemand === theirDemand && person.id < other.id);
+  let mine = iTakeTreadmill ? "treadmill" : secondary;
+  let theirs = iTakeTreadmill ? secondary : "treadmill";
+
+  // A person can sit a machine out entirely (person.avoid — Jacque and the
+  // bike, Matt's call, 2026-11-29). The bike only ever reaches someone as
+  // the secondary, so avoidance is settled on the pair, from facts both
+  // phones compute identically: the secondary holder's own secondary (the
+  // bike whenever the treadmill taker is lifting or it's a Together day,
+  // else the date alternation). If the holder avoids the bike and the
+  // taker doesn't, the holder takes the rower when the floor is free for
+  // them, or swaps onto the treadmill when it isn't — the taker's warm-up
+  // and finisher have bike versions, so the swap costs them nothing.
+  const holder = iTakeTreadmill ? other : person;
+  const taker = iTakeTreadmill ? person : other;
+  const holderFloorBlocked =
+    !!(iTakeTreadmill ? workout : otherWorkout) ||
+    togetherDaysInWeek(plan, weekIndex(plan, key)).includes(key);
+  const holderSecondary = holderFloorBlocked ? "bike" : secondaryMachineFor(key);
+  const avoidsBike = (p) => (p.avoid || []).includes("bike");
+  if (holderSecondary === "bike" && avoidsBike(holder) && !avoidsBike(taker)) {
+    if (holderFloorBlocked) {
+      if (iTakeTreadmill) { mine = "bike"; theirs = "treadmill"; }
+      else { mine = "treadmill"; theirs = "bike"; }
+    } else if (iTakeTreadmill) {
+      theirs = "rower";
+    } else {
+      mine = "rower";
+    }
+  }
+  return mine;
 }
 
 // ---- the Together block ---------------------------------------------

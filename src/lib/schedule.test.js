@@ -186,3 +186,49 @@ describe("solo-day machine alternation", () => {
     }
   });
 });
+
+describe("machine avoidance — Jacque never gets the bike", () => {
+  const base = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+  const plan = {
+    ...base,
+    people: base.people.map((p) => (p.name === "Jacque" ? { ...p, avoid: ["bike"] } : p)),
+  };
+  const jacque = plan.people.find((p) => p.name === "Jacque");
+  const matt = plan.people.find((p) => p.name === "Matt");
+
+  it("never deals Jacque the bike across eight weeks", () => {
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      expect(machineFor(plan, jacque, key), key).not.toBe("bike");
+    }
+  });
+
+  it("never puts both people on the same machine on a shared day", () => {
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      const a = machineFor(plan, matt, key);
+      const b = machineFor(plan, jacque, key);
+      if (a && b) expect(a, key).not.toBe(b);
+    }
+  });
+
+  it("still deals Matt the bike — the rule is hers, not the bike's", () => {
+    let bikeDays = 0;
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      if (machineFor(plan, matt, key) === "bike") bikeDays++;
+    }
+    expect(bikeDays).toBeGreaterThan(0);
+  });
+
+  it("keeps the floor rule: nobody rows while the partner is lifting", () => {
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      for (const p of plan.people) {
+        if (machineFor(plan, p, key) !== "rower") continue;
+        const other = partnerOf(plan, p.id);
+        expect(workoutOn(plan, other, key), key).toBeNull();
+      }
+    }
+  });
+});
