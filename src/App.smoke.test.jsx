@@ -34,13 +34,13 @@ describe("app render smoke test", () => {
     expect(text).not.toContain("Set up your rotation");
     expect(text).toContain("This week");
     expect(text.length).toBeGreaterThan(200);
-    // The per-person collapsible section renders under the exercises, one
-    // header per person (Matt's ask, 2026-11-30).
-    expect(text).toContain("Everyone's day");
+    // No standalone per-person section (Matt's revision, 2026-11-30): the
+    // partner's row in the day summary is the toggle, and "You" never is.
+    expect(text).not.toContain("Everyone's day");
 
-    // Expanding Jacque's header shows her own exercises for the day.
-    const btn = [...container.querySelectorAll("button")].find(
-      (b) => b.getAttribute("aria-expanded") !== null && b.textContent.includes("Jacque"),
+    // Expanding Jacque's summary row shows her own exercises for the day.
+    const btn = [...container.querySelectorAll("[aria-expanded]")].find(
+      (b) => b.textContent.includes("Jacque"),
     );
     expect(btn).toBeTruthy();
     await act(async () => { btn.click(); });
