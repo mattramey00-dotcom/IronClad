@@ -239,6 +239,8 @@ export default function App() {
       setSubs={setSubs}
       extras={extras}
       setExtras={setExtras}
+      rowSwaps={rowSwaps}
+      setRowSwaps={setRowSwaps}
       water={water}
       setWater={setWater}
       supps={supps}
@@ -336,7 +338,7 @@ function notifyProtein(doseText) {
 
 function Trainer({
   plan, me, selected, setSelected, progress, setProgress, logs, setLogs,
-  meals, setMeals, favMeals, setFavMeals, subs, setSubs, extras, setExtras, water, setWater,
+  meals, setMeals, favMeals, setFavMeals, subs, setSubs, extras, setExtras, rowSwaps, setRowSwaps, water, setWater,
   supps, setSupps, suppLog, setSuppLog, photos, setPhotos, showPhotos, setShowPhotos,
   weights, setWeights, targets, setTargets, mealPlan, setMealPlan,
   apiKey, model, onSetApiKey, onSetModel, wxKey, onSetWxKey, travel, onSetTravel,
