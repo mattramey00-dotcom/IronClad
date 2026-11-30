@@ -602,14 +602,19 @@ export const OFF_DAY_CARDIO = {
 //  This is NOT a rest day. Sunday is the only rest day, and it's the only day
 //  the app is allowed to call rest. This one is machine-free and easy on
 //  purpose — it keeps you moving without borrowing from tomorrow's session.
+//  The walk closes the session rather than opening it: on a mobility day
+//  your partner is lifting and holds the treadmill for their warm-up and
+//  finisher, so by the time you finish the floor work it's free (and the
+//  walk can always just go outside instead).
 export const MOBILITY = {
   title: "Mobility Day",
   name: "Mobility",
   note: "Easy on purpose. Move, don't train.",
   exercises: [
-    { n: "Light walk", s: "15–20 minutes, easy", d: "cardio", timer: 900, eq: EQ.BODYWEIGHT },
+    { n: "iFit trainer mobility session", s: "Optional — a trainer-led mobility class instead of the mobility work and stretching below", d: "core", timer: 1200, eq: EQ.BODYWEIGHT },
     { n: "Mobility work", s: "10 minutes", d: "core", timer: 600, eq: EQ.BODYWEIGHT },
     { n: "Stretching", s: "10–15 minutes", d: "core", timer: 600, eq: EQ.BODYWEIGHT },
+    { n: "Light walk", s: "15–20 minutes, easy — treadmill once it's free, or outside", d: "cardio", timer: 900, eq: EQ.BODYWEIGHT },
   ],
 };
 

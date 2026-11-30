@@ -73,3 +73,11 @@ describe("every exercise has a tracker", () => {
     for (const b of auto) for (const ex of b.exercises) for (const v of [ex, forMachine(ex, "bike"), forMachine(ex, "rower")]) expect(v.timer, `${b.name}: ${v.n}`).toBeGreaterThan(0);
   });
 });
+
+describe("mobility day shape (Matt, 2026-11-29)", () => {
+  it("opens with the iFit trainer option and closes with the walk", () => {
+    const names = MOBILITY.exercises.map((e) => e.n);
+    expect(names[0]).toMatch(/iFit/);
+    expect(names[names.length - 1]).toBe("Light walk");
+  });
+});
