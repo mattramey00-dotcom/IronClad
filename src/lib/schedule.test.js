@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, addDays, machineFor, workoutOn, runsOn, offDayRunsInWeek, partnerOf, PPL_ROTATION } from "./schedule.js";
+import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, exercisesFor, addDays, machineFor, workoutOn, runsOn, offDayRunsInWeek, partnerOf, PPL_ROTATION } from "./schedule.js";
 import { rotatingAccessory, HOME_LIBRARY, LIBRARY } from "../data/program.js";
 
 describe("rollSelected (midnight rollover)", () => {
@@ -292,5 +292,94 @@ describe("the longer-row swap offer", () => {
     }
     expect(togetherDays).toBeGreaterThan(10);
     expect(offers).toBeGreaterThan(0);
+  });
+});
+
+describe("Jacque's extras — no mobility, sprints, push abs, leg-day row choice", () => {
+  // Matt, 2026-11-30: Jacque has no mobility or stretching days (all her
+  // off days are runs), her run days carry eight rounds of sprints, her
+  // Push days carry abs, and her Legs day offers the rowing-or-abs choice.
+  // The app stamps these flags onto her plan entry; Matt's plan entry
+  // carries none of them.
+  const base = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+  const plan = {
+    ...base,
+    people: base.people.map((p) =>
+      p.name === "Jacque"
+        ? { ...p, avoid: ["bike"], noMobility: true, sprintRuns: true, pushAbs: true, legRowChoice: true }
+        : p
+    ),
+  };
+  const jacque = plan.people.find((p) => p.name === "Jacque");
+  const matt = plan.people.find((p) => p.name === "Matt");
+
+  it("runs Jacque on all three off days, including the day before her Legs", () => {
+    expect(offDayRunsInWeek(plan, jacque, 0)).toHaveLength(3);
+    for (const key of ["2026-11-30", "2026-12-02", "2026-12-04"]) {
+      expect(runsOn(plan, jacque, key), key).toBe(true);
+    }
+    const fri = agendaFor(plan, jacque.id, "2026-12-04"); // her pre-Legs day
+    expect(fri.recovery).toBeNull();
+    expect(fri.run).not.toBeNull();
+  });
+
+  it("never deals Jacque a mobility day across eight weeks, while Matt keeps his", () => {
+    let mattMobility = 0;
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      expect(agendaFor(plan, jacque.id, key).recovery, `Jacque ${key}`).toBeNull();
+      if (agendaFor(plan, matt.id, key).recovery) mattMobility++;
+    }
+    expect(mattMobility).toBeGreaterThan(0);
+    expect(offDayRunsInWeek(plan, matt, 0)).toHaveLength(2);
+    expect(agendaFor(plan, matt.id, "2026-12-03").recovery).not.toBeNull(); // Matt's pre-Legs Thursday
+  });
+
+  it("puts eight rounds of sprints on Jacque's run days, and none on Matt's", () => {
+    const ag = agendaFor(plan, jacque.id, "2026-11-30");
+    expect(ag.sprints).not.toBeNull();
+    expect(ag.sprints.circuit.rounds).toBe(8);
+    const blocks = blocksFor(ag);
+    expect(blocks.some((b) => b.name === "Sprints — 8 rounds")).toBe(true);
+    expect(exercisesFor(ag).some((e) => e.n === "Sprint" && e.block === "Sprints — 8 rounds")).toBe(true);
+
+    const mattRun = agendaFor(plan, matt.id, "2026-12-01");
+    expect(mattRun.run).not.toBeNull();
+    expect(mattRun.sprints).toBeNull();
+    expect(blocksFor(mattRun).some((b) => b.name === "Sprints — 8 rounds")).toBe(false);
+  });
+
+  it("adds abs to Jacque's Push days, never doubling the Together block", () => {
+    const push = agendaFor(plan, jacque.id, "2026-12-01");
+    expect(push.workout.id).toBe("push");
+    expect(push.abs).not.toBeNull();
+    expect(blocksFor(push).some((b) => b.name === "Abs")).toBe(true);
+    expect(exercisesFor(push).some((e) => e.n === "Plank" && e.block === "Abs")).toBe(true);
+
+    expect(agendaFor(plan, matt.id, "2026-11-30").abs).toBeNull(); // Matt's Push day: no abs block
+
+    let doubled = 0;
+    let pushWithAbs = 0;
+    for (let i = 0; i < 56; i++) {
+      const key = addDays("2026-11-30", i);
+      const ag = agendaFor(plan, jacque.id, key);
+      if (ag.together && ag.abs) doubled++;
+      if (ag.workout?.id === "push" && ag.abs) pushWithAbs++;
+    }
+    expect(doubled).toBe(0);
+    expect(pushWithAbs).toBeGreaterThan(0);
+  });
+
+  it("offers the rowing-or-abs choice on Jacque's Legs day Core block, and never on Matt's", () => {
+    const legs = agendaFor(plan, jacque.id, "2026-12-05");
+    expect(legs.workout.id).toBe("legs");
+    const core = blocksFor(legs).find((b) => b.name === "Core");
+    expect(core.rowSwap).toBeDefined();
+    expect(core.rowSwap.n).toBe("Longer row");
+    expect(core.rowSwap.timer).toBe(900);
+
+    const mattLegs = agendaFor(plan, matt.id, "2026-12-04");
+    expect(mattLegs.workout.id).toBe("legs");
+    expect(blocksFor(mattLegs).find((b) => b.name === "Core").rowSwap).toBeUndefined();
   });
 });

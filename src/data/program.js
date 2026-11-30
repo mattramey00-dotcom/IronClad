@@ -585,6 +585,49 @@ export const TOGETHER = {
 export const LONGER_ROW = { n: "Longer row", s: "15 minutes, steady pace", d: "cardio", timer: 900, eq: EQ.CARDIO };
 
 // ============================================================
+//  Jacque's extras (Matt, 2026-11-30)
+// ============================================================
+//  Sprints close out Jacque's off-day runs — eight all-out rounds in the
+//  same sprint/recovery circuit shape the Upper session's HIIT finisher
+//  uses. The scheduler deals this block only on her run days
+//  (person.sprintRuns); Matt's run days stay plain runs.
+export const SPRINTS = {
+  name: "Sprints — 8 rounds",
+  note: "All-out. 30 sec sprint, 30 sec easy, ×8 — about 8 minutes. Keep the effort maximal; that's the whole point.",
+  circuit: { rounds: 8, auto: true },
+  exercises: [
+    {
+      n: "Sprint",
+      s: "30 seconds, all-out",
+      d: "cardio",
+      timer: 30,
+      eq: EQ.CARDIO,
+      bike: { n: "Hard sprint", s: "30 seconds, max resistance" },
+      rower: { n: "Hard row", s: "30 seconds, max effort" },
+    },
+    {
+      n: "Recovery jog",
+      s: "30 seconds, easy",
+      d: "cardio",
+      timer: 30,
+      eq: EQ.CARDIO,
+      bike: { n: "Easy spin", s: "30 seconds, light" },
+      rower: { n: "Easy row", s: "30 seconds, light" },
+    },
+  ],
+};
+
+//  The abs block added to Jacque's Push days (person.pushAbs) — the same
+//  three moves as the Together core work, done on her own. The scheduler
+//  skips it on a Push day that already carries the Together block, so her
+//  abs never double up.
+export const ABS = {
+  name: "Abs",
+  note: "Core work to finish the day.",
+  exercises: TOGETHER.exercises.map((e) => ({ ...e })),
+};
+
+// ============================================================
 //  Off-day cardio — the run you do on the day you aren't lifting
 // ============================================================
 export const OFF_DAY_CARDIO = {

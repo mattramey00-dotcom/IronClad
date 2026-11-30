@@ -24,7 +24,7 @@
 // ============================================================
 
 import {
-  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, LONGER_ROW, EQ, rotatingAccessory, musclesFor,
+  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, LONGER_ROW, SPRINTS, ABS, EQ, rotatingAccessory, musclesFor,
 } from "../data/program.js";
 
 export const WORKOUT_SHORTS = Object.fromEntries(WORKOUTS.map((w) => [w.id, w.short]));
@@ -235,6 +235,12 @@ export function workoutOn(plan, person, key) {
 //  session, which under this cycle starved one partner's runs entirely;
 //  keying the single easy day to the Legs session itself can't starve
 //  anyone. plan.offDayRuns still gates the feature: 0 turns it off.
+//
+//  Jacque sits the exception out (Matt, 2026-11-30): she has no mobility
+//  or stretching days in her mix at all — with person.noMobility set, her
+//  pre-Legs day is a run day like her other off days, so she runs all
+//  three off days every week (and her run days carry sprints; see
+//  agendaFor). Matt's weeks are unchanged: two runs, one mobility day.
 
 // The workout of this person's first lifting day strictly after `key`
 // (null if they don't lift within the next week). Sunday never counts —
@@ -257,7 +263,7 @@ export function offDayRunsInWeek(plan, person, wIdx) {
     // Mon–Sat; Sunday is a true rest day for both
     const k = addDays(weekStart, i);
     if (trainsOn(plan, person, k)) continue; // you lift that day, no extra run
-    if (nextSessionAfter(plan, person, k)?.id === "legs") continue; // easy day before Legs
+    if (nextSessionAfter(plan, person, k)?.id === "legs" && !person.noMobility) continue; // easy day before Legs
     out.push(k);
   }
   return out;
@@ -442,6 +448,14 @@ export function agendaFor(plan, personId, key) {
   // Sunday is the only blank day in the week.
   const recovering = !isRest && !workout && !running;
 
+  // Jacque's extras (Matt, 2026-11-30), each keyed on a flag the app
+  // stamps onto her plan entry: sprints close her run days, and abs close
+  // her Push days — never on a Push day that already carries the Together
+  // block, so the abs don't double up. (Her noMobility flag is handled in
+  // offDayRunsInWeek: with it set she is never the one recovering.)
+  const sprints = running && person.sprintRuns ? SPRINTS : null;
+  const abs = workout?.id === "push" && person.pushAbs && !together ? ABS : null;
+
   const otherWorkout = isRest ? null : workoutOn(plan, other, key);
   const otherRuns = !isRest && runsOn(plan, other, key);
 
@@ -457,6 +471,8 @@ export function agendaFor(plan, personId, key) {
     trains: !!workout,
     // Your off-day run, on whichever machine your partner left you.
     run: running && machine ? { ...OFF_DAY_CARDIO[machine], machine } : null,
+    sprints,
+    abs,
     // The off day before a Legs session — active recovery instead of a run.
     recovery: recovering ? MOBILITY : null,
     machine,
@@ -493,6 +509,12 @@ export function exercisesFor(agenda) {
     );
   }
   if (agenda.run) out.push({ ...agenda.run, block: "Run" });
+  if (agenda.sprints) {
+    agenda.sprints.exercises.forEach((e) => out.push({ ...e, block: agenda.sprints.name }));
+  }
+  if (agenda.abs) {
+    agenda.abs.exercises.forEach((e) => out.push({ ...e, block: agenda.abs.name }));
+  }
   if (agenda.recovery) {
     agenda.recovery.exercises.forEach((e) => out.push({ ...e, block: MOBILITY.name }));
   }
@@ -539,12 +561,26 @@ export function displayBlocks(agenda) {
 export function blocksFor(agenda) {
   const blocks = [];
   if (agenda.isRest) return blocks;
-  if (agenda.trains) blocks.push(...displayBlocks(agenda));
+  if (agenda.trains) {
+    const wb = displayBlocks(agenda);
+    // Jacque's Legs-day choice (Matt, 2026-11-30): her Core block carries
+    // the longer-row swap offer, so on leg day she can trade the ab work
+    // for a row — the same offer the Together block makes on rower days,
+    // hers alone (person.legRowChoice), and only on Legs, whose Core
+    // block is the day's ab work.
+    if (agenda.workout.id === "legs" && agenda.person.legRowChoice) {
+      const core = wb.find((b) => b.name === "Core");
+      if (core) core.rowSwap = LONGER_ROW;
+    }
+    blocks.push(...wb);
+    if (agenda.abs) blocks.push({ ...agenda.abs });
+  }
   if (agenda.run) {
     blocks.push({
       name: { bike: "Your ride", rower: "Your row" }[agenda.run.machine] ?? "Your run",
       exercises: [agenda.run],
     });
+    if (agenda.sprints) blocks.push(agenda.sprints);
   }
   if (agenda.recovery) {
     blocks.push({ ...MOBILITY, isRecovery: true });

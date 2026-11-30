@@ -132,16 +132,32 @@ export default function App() {
     setPlan(next);
   }, [plan]);
 
-  // Jacque doesn't use the bike (Matt's call, 2026-11-29): machineFor never
-  // deals a machine listed in a person's `avoid`. Stored plans predate the
-  // field, so stamp it here, keyed on her name — the shared plan carries
-  // the same names on both phones, so both rewrite identically, no sync.
+  // Jacque's standing tweaks, stamped onto her plan entry (Matt's calls,
+  // 2026-11-29 and 2026-11-30): she doesn't use the bike (`avoid` —
+  // machineFor never deals a machine listed there), she has no mobility
+  // or stretching days (noMobility — all her off days are runs), her run
+  // days carry sprints (sprintRuns), her Push days carry abs (pushAbs),
+  // and her Legs day offers the rowing-or-abs choice (legRowChoice).
+  // Stored plans predate the fields, so stamp them here, keyed on her
+  // name — the shared plan carries the same names on both phones, so
+  // both rewrite identically, no sync.
   useEffect(() => {
     if (!plan?.people) return;
     const idx = plan.people.findIndex((p) => p.name?.trim().toLowerCase() === "jacque");
-    if (idx < 0 || plan.people[idx].avoid?.includes("bike")) return;
-    const people = plan.people.map((p, i) =>
-      i === idx ? { ...p, avoid: [...(p.avoid || []), "bike"] } : p
+    if (idx < 0) return;
+    const p = plan.people[idx];
+    if (p.avoid?.includes("bike") && p.noMobility && p.sprintRuns && p.pushAbs && p.legRowChoice) return;
+    const people = plan.people.map((person, i) =>
+      i === idx
+        ? {
+            ...person,
+            avoid: [...new Set([...(person.avoid || []), "bike"])],
+            noMobility: true,
+            sprintRuns: true,
+            pushAbs: true,
+            legRowChoice: true,
+          }
+        : person
     );
     const next = { ...plan, people };
     savePlan(next);
@@ -487,7 +503,9 @@ function Trainer({
         ? {
             ...b,
             name: "Longer row",
-            note: "You swapped today's ab work for a longer row. Your partner's ab work is unchanged.",
+            note: b.isTogether
+              ? "You swapped today's ab work for a longer row. Your partner's ab work is unchanged."
+              : "You swapped today's ab work for a longer row.",
             exercises: [b.rowSwap],
             isTogether: false,
             rowSwapped: true,
