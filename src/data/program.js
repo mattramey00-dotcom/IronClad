@@ -1035,6 +1035,52 @@ const ROTATION_FOCUS = {
   full: null,
 };
 
+// ============================================================
+//  Finisher rotation (Matt, 2026-12-03)
+// ============================================================
+//  The lifting-day finisher rotates its STYLE week to week — the
+//  workout's own steady flush, easy 30/30 intervals, and a climb —
+//  instead of the identical steady five minutes every day. Every style
+//  exists on all three machines and every one lasts 5 minutes: the
+//  session still has to fit inside 45–60 minutes, and the real
+//  conditioning still lives on the run days.
+export const FINISHER_INTERVALS = {
+  n: "Interval flush",
+  s: "5 minutes — 30 sec brisk, 30 sec easy, repeat",
+  d: "cardio",
+  timer: 300,
+  eq: EQ.CARDIO,
+  bike: { n: "Interval ride", s: "5 minutes — 30 sec hard, 30 sec easy, repeat", timer: 300 },
+  rower: { n: "Interval row", s: "5 minutes — 30 sec hard, 30 sec easy, repeat", timer: 300 },
+};
+
+export const FINISHER_CLIMB = {
+  n: "Incline climb",
+  s: "5 minutes, steep incline, steady pace",
+  d: "cardio",
+  timer: 300,
+  eq: EQ.CARDIO,
+  bike: { n: "Hill ride", s: "5 minutes, heavy resistance, steady effort", timer: 300 },
+  rower: { n: "Power row", s: "5 minutes, higher damper, strong steady pulls", timer: 300 },
+};
+
+// This week's finisher for a workout: a pure function of the workout
+// and the week number, so both phones deal the same finisher without
+// syncing. The styles are the workout's own hardcoded finisher plus the
+// two shared styles above; a per-workout offset (its place in WORKOUTS)
+// keeps Push, Pull and Legs on different styles within the same week,
+// and the pick steps forward one style each week. Null for a workout
+// with no "Finisher" block — the Upper session's HIIT finisher is its
+// own thing and never rotates.
+export function finisherFor(workout, weekIndex) {
+  const base = workout?.blocks?.find((b) => b.name === "Finisher")?.exercises?.[0];
+  if (!base) return null;
+  const styles = [base, FINISHER_INTERVALS, FINISHER_CLIMB];
+  const offset = Math.max(0, WORKOUTS.findIndex((w) => w.id === workout.id));
+  const idx = (((weekIndex + offset) % styles.length) + styles.length) % styles.length;
+  return styles[idx];
+}
+
 // This week's rotating accessory for a workout: a pure function of the
 // workout and the week number, so both phones deal the same move without
 // syncing, and the pick steps forward one pool entry each week.

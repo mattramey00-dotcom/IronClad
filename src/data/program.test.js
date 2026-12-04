@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prescription, forMachine, forTravel, rowerSwap, WORKOUTS, TOGETHER, MOBILITY, OFF_DAY_CARDIO } from "./program.js";
+import { prescription, forMachine, forTravel, rowerSwap, finisherFor, FINISHER_INTERVALS, FINISHER_CLIMB, WORKOUTS, TOGETHER, MOBILITY, OFF_DAY_CARDIO } from "./program.js";
 
 describe("prescription", () => {
   it("rests by intensity: heavy 2:30, moderate 1:30, light 1:00", () => {
@@ -36,6 +36,43 @@ describe("forMachine", () => {
   });
 });
 
+describe("finisher rotation (Matt, 2026-12-03)", () => {
+  it("keeps every rotated finisher at 5 minutes on every machine", () => {
+    for (const id of ["push", "pull", "legs"]) {
+      const w = WORKOUTS.find((x) => x.id === id);
+      for (let week = 0; week < 6; week++) {
+        const fin = finisherFor(w, week);
+        for (const m of ["treadmill", "bike", "rower"]) {
+          expect(forMachine(fin, m).timer, `${id} week ${week} ${m}`).toBe(300);
+        }
+      }
+    }
+  });
+
+  it("rotates through all three styles across three weeks, and the three sessions differ within a week", () => {
+    for (const id of ["push", "pull", "legs"]) {
+      const w = WORKOUTS.find((x) => x.id === id);
+      const names = new Set([0, 1, 2].map((week) => finisherFor(w, week).n));
+      expect(names.size, id).toBe(3);
+    }
+    for (let week = 0; week < 3; week++) {
+      const names = ["push", "pull", "legs"].map((id) => finisherFor(WORKOUTS.find((x) => x.id === id), week).n);
+      expect(new Set(names).size, `week ${week}`).toBe(3);
+    }
+  });
+
+  it("is deterministic, including for negative week indexes", () => {
+    const push = WORKOUTS.find((x) => x.id === "push");
+    expect(finisherFor(push, -1)).toBe(finisherFor(push, -1));
+    expect(finisherFor(push, -1).timer).toBe(300);
+  });
+
+  it("leaves workouts without a Finisher block alone", () => {
+    const upper = WORKOUTS.find((x) => x.id === "upper");
+    expect(finisherFor(upper, 0)).toBeNull();
+  });
+});
+
 describe("rowerSwap", () => {
   it("offers the off-day row for the off-day run and ride", () => {
     expect(rowerSwap(OFF_DAY_CARDIO.treadmill).n).toBe("Easy row");
@@ -53,7 +90,15 @@ describe("rowerSwap", () => {
 // must give the screen one or the other — on the treadmill or the bike, and in
 // travel mode.
 describe("every exercise has a tracker", () => {
-  const blocks = [...WORKOUTS.flatMap((w) => w.blocks), TOGETHER, MOBILITY];
+  const blocks = [
+    ...WORKOUTS.flatMap((w) => w.blocks),
+    TOGETHER,
+    MOBILITY,
+    // The rotated finisher styles reach the screen through displayBlocks
+    // rather than a workout's own blocks — they owe the tracker the same.
+    { name: "Finisher (intervals)", exercises: [FINISHER_INTERVALS] },
+    { name: "Finisher (climb)", exercises: [FINISHER_CLIMB] },
+  ];
   const loose = [
     ...blocks.filter((b) => !b.circuit).flatMap((b) => b.exercises.map((ex) => ({ ex, block: b.name }))),
     ...Object.values(OFF_DAY_CARDIO).map((ex) => ({ ex, block: "off-day cardio" })),

@@ -20,11 +20,12 @@
 //       Legs session, which stays a mobility day.
 //    4. Who is on the treadmill and who is on the bike or the rower, any day
 //       you overlap.
-//    5. Which two days a week carry the machine-free Together core block.
+//    5. Which days a week (up to two, spaced so ab work never lands on
+//       consecutive days) carry the machine-free Together core block.
 // ============================================================
 
 import {
-  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, LONGER_ROW, SPRINTS, ABS, EQ, rotatingAccessory, musclesFor,
+  WORKOUTS, WORKOUT_BY_ID, OFF_DAY_CARDIO, MOBILITY, TOGETHER, LONGER_ROW, SPRINTS, ABS, EQ, rotatingAccessory, finisherFor, musclesFor,
 } from "../data/program.js";
 
 export const WORKOUT_SHORTS = Object.fromEntries(WORKOUTS.map((w) => [w.id, w.short]));
@@ -285,11 +286,14 @@ export function runsOn(plan, person, key) {
 //  The rower comes with a floor rule: unfolded it takes the whole floor, so
 //  it can never be one person's machine while the other is lifting — bench,
 //  squats and ab work all need that same space. Together days count too
-//  (the core block is floor abs, side by side). So on a shared day the rower
-//  only appears when the partner is out running, and on a day the gym is
-//  all yours it rotates in as your own cardio — your own floor work never
-//  clashes with it, because in your own session the rowing comes last (a
-//  finisher) or is the whole session (an off-day row).
+//  (the core block is floor abs, side by side), and so does a partner's
+//  mobility day: the mobility session's iFit trainer option needs the mat
+//  and TV space in front of the rack (Matt, 2026-12-04), so the rower stays
+//  folded then too. So on a shared day the rower only appears when the
+//  partner is out running, and on a day the gym is all yours it rotates in
+//  as your own cardio — your own floor work never clashes with it, because
+//  in your own session the rowing comes last (a finisher) or is the whole
+//  session (an off-day row).
 
 const RUN_DEMAND_OF_AN_OFF_DAY_RUN = 2;
 
@@ -297,25 +301,6 @@ const RUN_DEMAND_OF_AN_OFF_DAY_RUN = 2;
 // alternate by day so the rower is in the regular rotation, and it's derived
 // from the date key alone so both phones agree without syncing anything.
 const secondaryMachineFor = (key) => (dayNum(key) % 2 === 0 ? "bike" : "rower");
-
-// How many solo days this person has had from the anchor through `key`,
-// inclusive — a solo day being one where they train or run and their
-// partner needs no machine at all. The solo-day machine hangs off this
-// count rather than the calendar date: date parity let the off days land
-// on the same machine again and again, so one person could row every
-// time and the other never. Counting solo days makes the treadmill and
-// the rower strictly alternate, first solo day on the treadmill.
-function soloDayCount(plan, person, key) {
-  const other = partnerOf(plan, person.id);
-  let n = 0;
-  for (let d = dayNum(plan.anchor); d <= dayNum(key); d++) {
-    const k = addDays(plan.anchor, d - dayNum(plan.anchor));
-    if (!workoutOn(plan, person, k) && !runsOn(plan, person, k)) continue;
-    if (workoutOn(plan, other, k) || runsOn(plan, other, k)) continue;
-    n++;
-  }
-  return n;
-}
 
 export function machineFor(plan, person, key) {
   const workout = workoutOn(plan, person, key);
@@ -328,10 +313,13 @@ export function machineFor(plan, person, key) {
   const otherNeedsMachine = !!otherWorkout || otherRunning;
 
   if (!otherNeedsMachine) {
-    // The gym is all yours — treadmill and rower strictly alternate, solo
-    // day by solo day (see the floor rule above: solo, the rower can't
-    // clash with anyone).
-    return soloDayCount(plan, person, key) % 2 === 1 ? "treadmill" : "rower";
+    // Your partner needs no machine, but a Mon–Sat partner who is neither
+    // lifting nor running is on a mobility day — and that session's iFit
+    // option claims the floor space the unfolded rower would take (Matt,
+    // 2026-12-04). Keep the rower folded on those days; the treadmill is
+    // free and takes no floor. (Sunday never reaches here: nobody trains
+    // or runs, so the early return above has already fired.)
+    return "treadmill";
   }
 
   const myDemand = running ? RUN_DEMAND_OF_AN_OFF_DAY_RUN : workout.load.run;
@@ -381,12 +369,36 @@ export function machineFor(plan, person, key) {
 }
 
 // ---- the Together block ---------------------------------------------
-//  Two days a week, both of you are in the gym: one lifts, the other joins for
-//  the core block. It's bodyweight and light dumbbells — the only work in the
-//  program that doesn't contend for a machine.
+//  Two days a week at most, both of you are in the gym: one lifts, the
+//  other joins for the core block. It's bodyweight and light dumbbells —
+//  the only work in the program that doesn't contend for a machine.
 //
-//  We host it on one day of each person's week so the favor is even, and never
-//  on a Legs day, which already carries its own core block.
+//  We host it on one day of each person's week when we can, so the favor
+//  is even, and never on a Legs day, which already carries its own core
+//  block.
+//
+//  Spacing (Matt, 2026-12-03): no ab work on consecutive days, counting
+//  EVERY source together, household-wide — this block, either person's
+//  Legs-day core, and Jacque's Push-day abs. The fixed ab days (below)
+//  can't move, so the picker keeps its distance from them: a Together
+//  day is never next to a fixed ab day, nor next to the week's other
+//  Together day. In Matt & Jacque's weeks that leaves one clean day
+//  most weeks — fewer Together days beats abs every day. The one soft
+//  spot: a week with no clean day at all may still land Together on the
+//  host's own Push-abs day, where her solo abs yield to it (see
+//  agendaFor), so the day carries exactly one ab block and its
+//  neighbours stay clear.
+
+// Days that carry an ab block no matter what the picker does: either
+// person's Legs day (its Core block is part of the session) and a Push
+// day for anyone whose plan entry carries the pushAbs flag. Resolved by
+// date, so fixed days in the neighbouring week count too.
+function fixedAbsOn(plan, key) {
+  return plan.people.some((p) => {
+    const w = workoutOn(plan, p, key);
+    return !!w && (!!w.hasCore || (w.id === "push" && !!p.pushAbs));
+  });
+}
 
 export function togetherDaysInWeek(plan, wIdx) {
   if (!plan.together || wIdx < 0) return [];
@@ -396,21 +408,51 @@ export function togetherDaysInWeek(plan, wIdx) {
   const picked = [];
   const hostsUsed = new Set();
 
+  // Who could host a Together block on this day: the one person training
+  // that day, on a session that doesn't already carry core.
+  const hostOf = (k) => {
+    const host = plan.people.find((p) => trainsOn(plan, p, k));
+    if (!host) return null;
+    const w = workoutOn(plan, host, k);
+    return w && !w.hasCore ? host : null;
+  };
+  const neighboursFixed = (k) => fixedAbsOn(plan, addDays(k, -1)) || fixedAbsOn(plan, addDays(k, 1));
+  // Clean: not itself a fixed ab day, and clear of fixed ab days on both
+  // sides. (The week's other Together day is kept at arm's length by
+  // the adjacency check in `attempt`.)
+  const clean = (k) => !fixedAbsOn(plan, k) && !neighboursFixed(k);
+  // The soft spot described above: the host's own Push-abs day, with
+  // clear neighbours.
+  const onOwnPushAbs = (k, host) => {
+    const w = workoutOn(plan, host, k);
+    return w?.id === "push" && !!host.pushAbs && !neighboursFixed(k);
+  };
+  const attempt = (k, ok) => {
+    const host = hostOf(k);
+    if (!host || picked.includes(k) || !ok(k, host)) return false;
+    if (picked.some((p) => Math.abs(dayNum(p) - dayNum(k)) === 1)) return false; // never back-to-back
+    picked.push(k);
+    hostsUsed.add(host.id);
+    return true;
+  };
+
   for (const pass of [1, 2]) {
     for (const offset of preference) {
       if (picked.length >= 2) break;
       const k = addDays(weekStart, offset);
-      if (picked.includes(k)) continue;
-
-      const host = plan.people.find((p) => trainsOn(plan, p, k));
+      const host = hostOf(k);
       if (!host) continue;
-      const w = workoutOn(plan, host, k);
-      if (!w || w.hasCore) continue; // Legs day already has core — don't double it
       // First pass: one day per person, so you each host once.
       if (pass === 1 && hostsUsed.has(host.id)) continue;
-
-      picked.push(k);
-      hostsUsed.add(host.id);
+      attempt(k, (kk) => clean(kk));
+    }
+  }
+  // No clean day this week: keep Together alive on a Push-abs day
+  // rather than dropping it entirely — still never next to a fixed
+  // ab day, and still only one Together day that week.
+  if (picked.length === 0) {
+    for (const offset of preference) {
+      if (attempt(addDays(weekStart, offset), onOwnPushAbs)) break;
     }
   }
   return picked.sort((a, b) => dayNum(a) - dayNum(b));
@@ -454,7 +496,16 @@ export function agendaFor(plan, personId, key) {
   // block, so the abs don't double up. (Her noMobility flag is handled in
   // offDayRunsInWeek: with it set she is never the one recovering.)
   const sprints = running && person.sprintRuns ? SPRINTS : null;
-  const abs = workout?.id === "push" && person.pushAbs && !together ? ABS : null;
+  // The Push abs also yield to the ab-spacing rule (Matt, 2026-12-03):
+  // no abs the day before or after a Together day or her own Legs day,
+  // so her week never carries ab work on consecutive days either.
+  const absClear =
+    !together &&
+    !togetherOn(plan, addDays(key, -1)) &&
+    !togetherOn(plan, addDays(key, 1)) &&
+    workoutOn(plan, person, addDays(key, -1))?.id !== "legs" &&
+    workoutOn(plan, person, addDays(key, 1))?.id !== "legs";
+  const abs = workout?.id === "push" && person.pushAbs && absClear ? ABS : null;
 
   const otherWorkout = isRest ? null : workoutOn(plan, other, key);
   const otherRuns = !isRest && runsOn(plan, other, key);
@@ -532,6 +583,14 @@ export function exercisesFor(agenda) {
 // opening lift of a non-circuit block is never the one swapped out.
 export function displayBlocks(agenda) {
   const wb = agenda.workout.blocks.map((b) => ({ ...b, exercises: [...b.exercises] }));
+  // The finisher rotates its style week to week (Matt, 2026-12-03; see
+  // finisherFor in program.js) — a one-for-one swap of the finisher
+  // exercise, so the day never gets longer.
+  const fin = finisherFor(agenda.workout, agenda.weekIndex);
+  if (fin) {
+    const fb = wb.find((b) => b.name === "Finisher");
+    if (fb) fb.exercises = [fin];
+  }
   const pick = agenda.rotating;
   if (!pick) return wb;
   const pickMuscles = musclesFor(pick);
@@ -567,8 +626,10 @@ export function blocksFor(agenda) {
     // the longer-row swap offer, so on leg day she can trade the ab work
     // for a row — the same offer the Together block makes on rower days,
     // hers alone (person.legRowChoice), and only on Legs, whose Core
-    // block is the day's ab work.
-    if (agenda.workout.id === "legs" && agenda.person.legRowChoice) {
+    // block is the day's ab work. Not on a day her partner is on mobility:
+    // that session's iFit option needs the floor the row would take
+    // (Matt, 2026-12-04), so the choice isn't offered then.
+    if (agenda.workout.id === "legs" && agenda.person.legRowChoice && !agenda.partner.recovers) {
       const core = wb.find((b) => b.name === "Core");
       if (core) core.rowSwap = LONGER_ROW;
     }

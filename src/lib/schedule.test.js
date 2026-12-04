@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, exercisesFor, addDays, machineFor, workoutOn, runsOn, offDayRunsInWeek, partnerOf, PPL_ROTATION } from "./schedule.js";
+import { rollSelected, dateKey, makePlan, agendaFor, blocksFor, exercisesFor, addDays, dayNum, machineFor, workoutOn, runsOn, offDayRunsInWeek, partnerOf, togetherDaysInWeek, togetherOn, PPL_ROTATION } from "./schedule.js";
 import { rotatingAccessory, HOME_LIBRARY, LIBRARY } from "../data/program.js";
 
 describe("rollSelected (midnight rollover)", () => {
@@ -161,7 +161,7 @@ describe("off-day running — every off day but the one before Legs", () => {
   });
 });
 
-describe("solo-day machine alternation", () => {
+describe("solo-day machines — the mobility floor rule", () => {
   const plan = makePlan({ anchor: "2026-11-16", you: "Matt", partner: "Jacque" });
   const isSoloDay = (p, key) => {
     const other = partnerOf(plan, p.id);
@@ -170,16 +170,22 @@ describe("solo-day machine alternation", () => {
     return mine && !theirs;
   };
 
-  it("strictly alternates treadmill and rower across each person's solo days", () => {
+  // Matt, 2026-12-04: a partner who needs no machine on a Mon–Sat is on
+  // a mobility day, and that session's iFit trainer option needs the
+  // floor space in front of the rack. The unfolded rower takes that
+  // whole space, so on a solo day the active partner stays on the
+  // treadmill and the rower stays folded.
+  it("keeps the rower folded while the partner is on a mobility day", () => {
+    let solo = 0;
     for (const p of plan.people) {
-      const seq = [];
       for (let i = 0; i < 56; i++) {
         const key = addDays("2026-11-16", i);
-        if (isSoloDay(p, key)) seq.push(machineFor(plan, p, key));
+        if (!isSoloDay(p, key)) continue;
+        solo++;
+        expect(machineFor(plan, p, key), `${p.name} ${key}`).toBe("treadmill");
       }
-      expect(seq.length).toBeGreaterThan(3);
-      seq.forEach((m, i) => expect(m).toBe(i % 2 === 0 ? "treadmill" : "rower"));
     }
+    expect(solo).toBeGreaterThan(3);
   });
 
   it("never assigns the rower while the partner is lifting (floor rule)", () => {
@@ -291,7 +297,17 @@ describe("the longer-row swap offer", () => {
       }
     }
     expect(togetherDays).toBeGreaterThan(10);
-    expect(offers).toBeGreaterThan(0);
+    // Since the ab-spacing rule (Matt, 2026-12-03), Together days always
+    // fall on days when the partner is out running — the one partner
+    // setup that used to put a lifter on the rower (a Together day
+    // against the partner's machine-free mobility day) is always the
+    // day before a Legs session, which the spacing rule now keeps
+    // clear. So the floor rule keeps the rower folded on Together days
+    // and the offer no longer arises in this plan's window; the
+    // invariant above is what this test guards now. The offer is still
+    // wired in blocksFor for any day it does occur, and Jacque's
+    // separate Legs-day row choice is unaffected.
+    expect(offers).toBe(0);
   });
 });
 
@@ -350,7 +366,10 @@ describe("Jacque's extras — no mobility, sprints, push abs, leg-day row choice
   });
 
   it("adds abs to Jacque's Push days, never doubling the Together block", () => {
-    const push = agendaFor(plan, jacque.id, "2026-12-01");
+    // Dec 7, not Dec 1: under the ab-spacing rule (Matt, 2026-12-03)
+    // Dec 1 is a Together day — her Push abs yield to it — while Dec 7
+    // is a Push day with no Together day on it or next to it.
+    const push = agendaFor(plan, jacque.id, "2026-12-07");
     expect(push.workout.id).toBe("push");
     expect(push.abs).not.toBeNull();
     expect(blocksFor(push).some((b) => b.name === "Abs")).toBe(true);
@@ -381,5 +400,145 @@ describe("Jacque's extras — no mobility, sprints, push abs, leg-day row choice
     const mattLegs = agendaFor(plan, matt.id, "2026-12-04");
     expect(mattLegs.workout.id).toBe("legs");
     expect(blocksFor(mattLegs).find((b) => b.name === "Core").rowSwap).toBeUndefined();
+  });
+
+  it("keeps Jacque off the rower on Matt's mobility days, so his iFit space stays clear", () => {
+    // Matt, 2026-12-04: on his mobility days he may take the iFit
+    // trainer session, which needs the floor in front of the rack.
+    // Jacque is never dealt the rower on those days — and on her Legs
+    // days that coincide with one, the rowing-or-abs choice is not
+    // offered either, since taking it would unfold the rower into
+    // that same space.
+    let mobilityDays = 0;
+    let legsClashes = 0;
+    for (let i = 0; i < 84; i++) {
+      const key = addDays("2026-11-30", i);
+      const mattAg = agendaFor(plan, matt.id, key);
+      if (!mattAg.recovery) continue;
+      mobilityDays++;
+      const jacqueAg = agendaFor(plan, jacque.id, key);
+      expect(jacqueAg.machine, key).not.toBe("rower");
+      expect(mattAg.partner.machine, key).not.toBe("rower");
+      if (jacqueAg.workout?.id === "legs") {
+        legsClashes++;
+        expect(blocksFor(jacqueAg).find((b) => b.name === "Core").rowSwap, key).toBeUndefined();
+      }
+    }
+    expect(mobilityDays).toBeGreaterThan(8);
+    expect(legsClashes).toBeGreaterThan(0); // the clash this rule exists for really occurs
+
+    // The concrete case: Friday Dec 11, 2026 — Jacque's Legs day lands
+    // on Matt's mobility day. She keeps the treadmill, not the rower,
+    // and gets no row choice; her Dec 5 Legs day keeps its choice, as
+    // the test above shows.
+    const clash = agendaFor(plan, jacque.id, "2026-12-11");
+    expect(clash.workout.id).toBe("legs");
+    expect(agendaFor(plan, matt.id, "2026-12-11").recovery).not.toBeNull();
+    expect(clash.machine).toBe("treadmill");
+  });
+});
+
+describe("ab spacing — no ab work on consecutive days (Matt, 2026-12-03)", () => {
+  // Matt's rule: abs must not repeat every day, counting ALL sources
+  // together, household-wide — the Together core block, each person's
+  // Legs-day Core block, and Jacque's Push-day Abs block. Before this,
+  // the sources stacked into five ab days a week, Together included on
+  // back-to-back days. Now the Together picker and Jacque's Push abs
+  // both yield to keep the movable sources apart.
+  const base = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+  const plan = {
+    ...base,
+    people: base.people.map((p) =>
+      p.name === "Jacque"
+        ? { ...p, avoid: ["bike"], noMobility: true, sprintRuns: true, pushAbs: true, legRowChoice: true }
+        : p
+    ),
+  };
+  const jacque = plan.people.find((p) => p.name === "Jacque");
+
+  // Every ab source the household carries on a date, by kind.
+  const absKinds = (key) => {
+    const kinds = new Set();
+    for (const p of plan.people) {
+      const ag = agendaFor(plan, p.id, key);
+      if (ag.together) kinds.add("together");
+      if (ag.workout?.hasCore) kinds.add("legs");
+      if (ag.abs) kinds.add("pushabs");
+    }
+    return kinds;
+  };
+
+  it("keeps Together days clear of every fixed ab day and of each other, and Together still lands every week", () => {
+    for (let w = 0; w < 12; w++) {
+      const days = togetherDaysInWeek(plan, w);
+      expect(days.length, `week ${w}`).toBeGreaterThanOrEqual(1);
+      for (const k of days) {
+        // Never two Together days back to back.
+        for (const other of days) {
+          if (other !== k) expect(Math.abs(dayNum(k) - dayNum(other)), `${k} vs ${other}`).toBeGreaterThan(1);
+        }
+        // Never on or next to either person's Legs day.
+        for (const nk of [addDays(k, -1), k, addDays(k, 1)]) {
+          for (const p of plan.people) {
+            expect(workoutOn(plan, p, nk)?.hasCore ?? false, `${p.name} Legs core on ${nk}, Together ${k}`).toBe(false);
+          }
+        }
+        // Never next to Jacque's Push-abs day (landing ON it is the
+        // picker's last resort — her solo abs yield that day instead).
+        for (const nk of [addDays(k, -1), addDays(k, 1)]) {
+          const jw = workoutOn(plan, jacque, nk);
+          expect(!!jw && jw.id === "push" && !!jacque.pushAbs, `Jacque Push abs on ${nk}, Together ${k}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("never lets a movable ab block (Together or Push abs) touch another ab day — 12-week simulation", () => {
+    // The one consecutive pair the calendar may still contain is the
+    // two Legs days themselves: the A/B schedules put one person's
+    // Legs on Friday and the other's on Saturday every week, and a
+    // Legs session's Core block is part of the session, so that pair
+    // is structural. Everything the scheduler can move — Together and
+    // the Push abs — stays clear of it and of every other ab day.
+    for (let i = 0; i < 84; i++) {
+      const key = addDays("2026-11-30", i);
+      const kinds = absKinds(key);
+      if (!kinds.size) continue;
+      const next = absKinds(addDays(key, 1));
+      if (!next.size) continue;
+      expect([...kinds], `${key} -> ${addDays(key, 1)}`).toEqual(["legs"]);
+      expect([...next], `${key} -> ${addDays(key, 1)}`).toEqual(["legs"]);
+    }
+  });
+
+  it("spaces Jacque's Push abs away from Together days and her own Legs day", () => {
+    let pushAbsDays = 0;
+    for (let i = 0; i < 84; i++) {
+      const key = addDays("2026-11-30", i);
+      if (!agendaFor(plan, jacque.id, key).abs) continue;
+      pushAbsDays++;
+      for (const nk of [addDays(key, -1), addDays(key, 1)]) {
+        expect(togetherOn(plan, nk), `Together on ${nk}, Push abs ${key}`).toBe(false);
+        expect(workoutOn(plan, jacque, nk)?.id, `Jacque Legs on ${nk}, Push abs ${key}`).not.toBe("legs");
+      }
+    }
+    expect(pushAbsDays).toBeGreaterThan(0); // the block still appears
+  });
+});
+
+describe("finisher rotation (Matt, 2026-12-03)", () => {
+  const plan = makePlan({ anchor: "2026-11-30", you: "Matt", partner: "Jacque" });
+
+  it("shows the week's rotated finisher on lifting days — always 5 minutes, and Push meets all three styles in three weeks", () => {
+    const pushStyles = new Set();
+    for (let i = 0; i < 21; i++) {
+      const key = addDays("2026-11-30", i);
+      const ag = agendaFor(plan, plan.people[0].id, key);
+      if (!ag.trains) continue;
+      const fin = blocksFor(ag).find((b) => b.name === "Finisher").exercises[0];
+      expect(fin.timer, `${key} ${ag.workout.id}`).toBe(300);
+      if (ag.workout.id === "push") pushStyles.add(fin.n);
+    }
+    expect(pushStyles.size).toBe(3);
   });
 });
